@@ -25,18 +25,49 @@ function resolveActiveSchoolContext() {
 
   if (urlNpsn) {
     localStorage.setItem("SCHOOL_NPSN", urlNpsn);
+    localStorage.setItem("EDUMARKET_NPSN", urlNpsn);
   }
   if (urlSchoolId) {
     localStorage.setItem("SCHOOL_ID", urlSchoolId);
+    localStorage.setItem("EDUMARKET_SCHOOL_ID", urlSchoolId);
   }
   if (urlSchoolName) {
     localStorage.setItem("SCHOOL_NAME", urlSchoolName);
+    localStorage.setItem("EDUMARKET_SCHOOL_NAME", urlSchoolName);
+  }
+
+  const resolvedNpsn = (
+    localStorage.getItem("SCHOOL_NPSN") ||
+    localStorage.getItem("EDUMARKET_NPSN") ||
+    ""
+  ).trim();
+
+  const resolvedSchoolId = (
+    localStorage.getItem("SCHOOL_ID") ||
+    localStorage.getItem("EDUMARKET_SCHOOL_ID") ||
+    ""
+  ).trim();
+
+  const resolvedSchoolName = (
+    localStorage.getItem("SCHOOL_NAME") ||
+    localStorage.getItem("EDUMARKET_SCHOOL_NAME") ||
+    ""
+  ).trim();
+
+  if (resolvedNpsn && !localStorage.getItem("SCHOOL_NPSN")) {
+    localStorage.setItem("SCHOOL_NPSN", resolvedNpsn);
+  }
+  if (resolvedSchoolId && !localStorage.getItem("SCHOOL_ID")) {
+    localStorage.setItem("SCHOOL_ID", resolvedSchoolId);
+  }
+  if (resolvedSchoolName && !localStorage.getItem("SCHOOL_NAME")) {
+    localStorage.setItem("SCHOOL_NAME", resolvedSchoolName);
   }
 
   return {
-    npsn: (localStorage.getItem("SCHOOL_NPSN") || "").trim(),
-    sekolahId: (localStorage.getItem("SCHOOL_ID") || "").trim(),
-    schoolName: (localStorage.getItem("SCHOOL_NAME") || "").trim()
+    npsn: resolvedNpsn,
+    sekolahId: resolvedSchoolId,
+    schoolName: resolvedSchoolName
   };
 }
 
