@@ -14,8 +14,13 @@ async function resolveSchoolProfileByNpsn() {
       ACTIVE_NPSN = String(byId.npsn).trim();
       ACTIVE_SCHOOL_ID = String(byId.id).trim();
       localStorage.setItem("SCHOOL_NPSN", ACTIVE_NPSN);
+      localStorage.setItem("EDUMARKET_NPSN", ACTIVE_NPSN);
       localStorage.setItem("SCHOOL_ID", ACTIVE_SCHOOL_ID);
-      if (byId.nama_sekolah) localStorage.setItem("SCHOOL_NAME", byId.nama_sekolah);
+      localStorage.setItem("EDUMARKET_SCHOOL_ID", ACTIVE_SCHOOL_ID);
+      if (byId.nama_sekolah) {
+        localStorage.setItem("SCHOOL_NAME", byId.nama_sekolah);
+        localStorage.setItem("EDUMARKET_SCHOOL_NAME", byId.nama_sekolah);
+      }
     }
   }
 
