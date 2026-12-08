@@ -18,6 +18,26 @@ function initDatabase() {
   });
 }
 
+function saveStudentsBatchToDB(studentList, npsnVal, schoolIdVal) {
+  return new Promise((resolve, reject) => {
+    if (!db) return reject(new Error("Database lokal belum siap."));
+    const cleanNpsn = String(npsnVal || ACTIVE_NPSN || localStorage.getItem("SCHOOL_NPSN") || "").trim();
+    const cleanSchoolId = schoolIdVal || ACTIVE_SCHOOL_ID || localStorage.getItem("SCHOOL_ID") || null;
+
+    const tx = db.transaction("students", "readwrite");
+    const store = tx.objectStore("students");
+    (studentList || []).forEach((s) => {
+      store.put({
+        ...s,
+        npsn: s.npsn || cleanNpsn,
+        sekolah_id: s.sekolah_id || cleanSchoolId
+      });
+    });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = (e) => reject(e.target.error || new Error("Gagal menyimpan data siswa ke IndexedDB."));
+  });
+}
+
 function saveToAttendanceQueue(record) {
   return new Promise((resolve) => {
     const npsnVal = record.npsn || ACTIVE_NPSN || localStorage.getItem("SCHOOL_NPSN") || localStorage.getItem("EDUMARKET_NPSN") || "";
