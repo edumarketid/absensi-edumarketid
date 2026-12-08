@@ -30,7 +30,9 @@ async function processAdminLogin() {
   const pass = passInput ? passInput.value : "";
   if (!pass) return alert("Masukkan password admin!");
 
-  const cachedPass = localStorage.getItem("CACHED_ADMIN_PASSWORD");
+  const npsnAktif = ACTIVE_NPSN || localStorage.getItem("SCHOOL_NPSN") || localStorage.getItem("EDUMARKET_NPSN") || "";
+  const cacheKey = npsnAktif ? `CACHED_ADMIN_PASSWORD_${npsnAktif}` : "CACHED_ADMIN_PASSWORD";
+  const cachedPass = localStorage.getItem(cacheKey) || localStorage.getItem("CACHED_ADMIN_PASSWORD");
   let storedPassword = cachedPass || "123456";
 
   try {
@@ -40,13 +42,14 @@ async function processAdminLogin() {
         .select("nilai")
         .eq("kunci", "ADMIN_PASSWORD");
 
-      if (ACTIVE_NPSN) {
-        query = query.eq("npsn", ACTIVE_NPSN);
+      if (npsnAktif) {
+        query = query.eq("npsn", npsnAktif);
       }
 
       const { data } = await query.maybeSingle();
       if (data && data.nilai) {
         storedPassword = data.nilai;
+        localStorage.setItem(cacheKey, storedPassword);
         localStorage.setItem("CACHED_ADMIN_PASSWORD", storedPassword);
       }
     }
