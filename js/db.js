@@ -20,8 +20,8 @@ function initDatabase() {
 
 function saveToAttendanceQueue(record) {
   return new Promise((resolve) => {
-    const npsnVal = record.npsn || ACTIVE_NPSN || localStorage.getItem("SCHOOL_NPSN") || "";
-    const schoolIdVal = record.sekolah_id || ACTIVE_SCHOOL_ID || localStorage.getItem("SCHOOL_ID") || null;
+    const npsnVal = record.npsn || ACTIVE_NPSN || localStorage.getItem("SCHOOL_NPSN") || localStorage.getItem("EDUMARKET_NPSN") || "";
+    const schoolIdVal = record.sekolah_id || ACTIVE_SCHOOL_ID || localStorage.getItem("SCHOOL_ID") || localStorage.getItem("EDUMARKET_SCHOOL_ID") || null;
     const enrichedRecord = {
       ...record,
       npsn: npsnVal,
@@ -39,8 +39,8 @@ function saveToAttendanceQueue(record) {
 function saveToLocalHistoryDB(record) {
   return new Promise((resolve) => {
     if (!db) return resolve();
-    const npsnVal = record.npsn || ACTIVE_NPSN || localStorage.getItem("SCHOOL_NPSN") || "";
-    const schoolIdVal = record.sekolah_id || ACTIVE_SCHOOL_ID || localStorage.getItem("SCHOOL_ID") || null;
+    const npsnVal = record.npsn || ACTIVE_NPSN || localStorage.getItem("SCHOOL_NPSN") || localStorage.getItem("EDUMARKET_NPSN") || "";
+    const schoolIdVal = record.sekolah_id || ACTIVE_SCHOOL_ID || localStorage.getItem("SCHOOL_ID") || localStorage.getItem("EDUMARKET_SCHOOL_ID") || null;
     const tx = db.transaction("attendance_history", "readwrite");
     tx.objectStore("attendance_history").put({
       ...record,
