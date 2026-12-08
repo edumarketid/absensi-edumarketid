@@ -174,36 +174,56 @@ function refreshRealtimeSessionUI() {
   autoDetectOrSyncSessionMode(activeTimeStr, activeDateObj);
 }
 
-function previewCSVFile() {
+async function previewCSVFile() {
   const fileInput = document.getElementById("input-csv-file");
-  const file = fileInput.files[0];
+  const file = fileInput && fileInput.files && fileInput.files[0];
   if (!file) return;
 
-  const reader = new FileReader();
-  reader.onload = function (e) {
-    const text = e.target.result;
-    const lines = text.split(/\r\n|\n/);
+  const npsn = getCurrentNpsn();
+  const previewContainer = document.getElementById("csv-preview-container");
+  const previewCount = document.getElementById("csv-preview-count");
+  const previewBox = document.getElementById("csv-preview-table-box");
+
+  try {
     parsedBatchStudents = [];
 
-    for (let i = 1; i < lines.length; i++) {
-      if (!lines[i].trim()) continue;
-      const cols = parseCSVLine(lines[i]);
-
-      if (cols.length >= 3 && cols[0]) {
-        parsedBatchStudents.push({
-          id_siswa: cols[0],
-          nisn: cols[1] || "-",
-          nama: cols[2] || "",
-          kelas: cols[3] || "Umum",
-          ttl: cols[4] || "-",
+    if (window.DapodikImporter && typeof window.DapodikImporter.parseDapodikFile === "function") {
+      const res = await window.DapodikImporter.parseDapodikFile(file, { npsn });
+      parsedBatchStudents = (res.students || []).map((st, idx) => {
+        const fallbackId = st.nipd || st.nisn || `DPD-${idx + 1}`;
+        return {
+          id_siswa: fallbackId,
+          nisn: st.nisn || "-",
+          nipd: st.nipd || "",
+          nama: st.nama || st.nama_siswa || "",
+          kelas: st.kelas || st.rombel || "Umum",
+          jk: st.jk || "",
+          no_hp: st.no_hp || "",
+          ttl: st.ttl || "-",
           active: true
-        });
-      }
+        };
+      });
     }
 
-    const previewContainer = document.getElementById("csv-preview-container");
-    const previewCount = document.getElementById("csv-preview-count");
-    const previewBox = document.getElementById("csv-preview-table-box");
+    if (parsedBatchStudents.length === 0) {
+      const text = await file.text();
+      const lines = text.split(/\r\n|\n/);
+      for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        const cols = parseCSVLine(lines[i]);
+
+        if (cols.length >= 3 && cols[0]) {
+          parsedBatchStudents.push({
+            id_siswa: cols[0],
+            nisn: cols[1] || "-",
+            nama: cols[2] || "",
+            kelas: cols[3] || "Umum",
+            ttl: cols[4] || "-",
+            active: true
+          });
+        }
+      }
+    }
 
     if (parsedBatchStudents.length > 0) {
       previewCount.innerText = `${parsedBatchStudents.length} Siswa Terbaca`;
@@ -215,17 +235,19 @@ function previewCSVFile() {
           </div>
           <div class="text-[9px] text-gray-500 flex justify-between">
             <span>ID: ${s.id_siswa} | NISN: ${s.nisn}</span>
-            <span class="font-bold text-gray-700">TTL: ${s.ttl}</span>
+            <span class="font-bold text-gray-700">TTL: ${s.ttl || "-"}</span>
           </div>
         </div>
       `).join("");
       previewContainer.classList.remove("hidden");
     } else {
-      alert("File CSV tidak berisi data yang valid.");
+      alert("File Dapodik / CSV tidak berisi data siswa yang valid.");
       previewContainer.classList.add("hidden");
     }
-  };
-  reader.readAsText(file);
+  } catch (err) {
+    alert("Gagal membaca file: " + (err && err.message ? err.message : err));
+    previewContainer.classList.add("hidden");
+  }
 }
 
 async function processBatchUploadSiswa() {
@@ -239,11 +261,18 @@ async function processBatchUploadSiswa() {
   btn.disabled = true;
   btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan ${parsedBatchStudents.length} Siswa...`;
 
-  const tx = db.transaction("students", "readwrite");
-  const store = tx.objectStore("students");
-  parsedBatchStudents.forEach((s) => store.put({ ...s, npsn, sekolah_id: schoolId }));
+  try {
+    if (typeof saveStudentsBatchToDB === "function") {
+      await saveStudentsBatchToDB(parsedBatchStudents, npsn, schoolId);
+    } else {
+      const tx = db.transaction("students", "readwrite");
+      const store = tx.objectStore("students");
+      parsedBatchStudents.forEach((s) => store.put({ ...s, npsn, sekolah_id: schoolId }));
+      await new Promise((resolve) => {
+        tx.oncomplete = resolve;
+      });
+    }
 
-  tx.oncomplete = async () => {
     loadStudentsView();
     populateClassDropdowns();
 
@@ -274,14 +303,14 @@ async function processBatchUploadSiswa() {
     } else {
       alert("Data siswa tersimpan secara lokal offline di HP.");
     }
-
+  } finally {
     btn.disabled = false;
     btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Siswa ke System`;
     document.getElementById("input-csv-file").value = "";
     document.getElementById("csv-preview-container").classList.add("hidden");
     parsedBatchStudents = [];
     toggleView("students");
-  };
+  }
 }
 
 async function renderTimeSettingsSummary() {
