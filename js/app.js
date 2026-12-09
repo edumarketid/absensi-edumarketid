@@ -107,8 +107,57 @@ function resolveNisNipd(studentObj) {
   const s = studentObj || {};
   const nipdVal = String(s.nipd || s.NIPD || "").trim();
   const nisVal = String(s.nis || s.NIS || "").trim();
-  const nisnVal = String(s.nisn || s.NISN || "").trim();
-  return nipdVal || nisVal || nisnVal || "-";
+  return nipdVal || nisVal || "-";
+}
+
+function getAvailableClassesFromStudents() {
+  const fromCache = Array.isArray(cachedStudents)
+    ? cachedStudents.map((s) => String((s && s.kelas) || "").trim())
+    : [];
+  return [...new Set(fromCache.filter(Boolean))].sort((a, b) => a.localeCompare(b, "id"));
+}
+
+function ensureAddStudentFormControls() {
+  const modal = document.getElementById("add-student-modal");
+  if (!modal) return { nisNipdEl: null, kelasEl: null };
+
+  let nisNipdEl = document.getElementById("new-std-nis-nipd") || document.getElementById("new-std-nipd");
+  const nisnEl = document.getElementById("new-std-nisn");
+  if (!nisNipdEl && nisnEl) {
+    const parentBox = nisnEl.parentElement;
+    if (parentBox) {
+      const wrapper = document.createElement("div");
+      wrapper.id = "wrap-new-std-nis-nipd";
+      wrapper.className = "mt-3";
+      wrapper.innerHTML = `
+        <label class="block text-xs font-bold text-gray-700 mb-1">NIS / NIPD</label>
+        <input type="text" id="new-std-nis-nipd" placeholder="Nomor Induk Siswa / NIPD" class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:border-emerald-600">
+      `;
+      parentBox.insertAdjacentElement("afterend", wrapper);
+      nisNipdEl = document.getElementById("new-std-nis-nipd");
+    }
+  }
+
+  const classes = getAvailableClassesFromStudents();
+  const selectOptionsHtml =
+    '<option value="">-- Pilih Kelas --</option>' +
+    classes.map((cls) => `<option value="${cls.replace(/"/g, "&quot;")}">${cls}</option>`).join("");
+
+  let kelasEl = document.getElementById("new-std-kelas");
+  if (kelasEl) {
+    if (kelasEl.tagName !== "SELECT") {
+      const selectEl = document.createElement("select");
+      selectEl.id = "new-std-kelas";
+      selectEl.className =
+        kelasEl.className ||
+        "w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-600";
+      kelasEl.replaceWith(selectEl);
+      kelasEl = selectEl;
+    }
+    kelasEl.innerHTML = selectOptionsHtml;
+  }
+
+  return { nisNipdEl, kelasEl };
 }
 
 function renderMenuModalGrid() {
@@ -278,7 +327,7 @@ async function previewCSVFile() {
       const res = await window.DapodikImporter.parseDapodikFile(file, { npsn });
       parsedBatchStudents = (res.students || []).map((st, idx) => {
         const seqCode = formatSequenceCode(idx + 1, 3);
-        const nipdVal = String(st.nipd || st.nis || st.nisn || "").trim();
+        const nipdVal = String(st.nipd || st.nis || "").trim();
         const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
         return {
           id_siswa: seqCode,
@@ -308,7 +357,7 @@ async function previewCSVFile() {
         if (cols.length >= 3 && cols[2]) {
           seqCounter += 1;
           const seqCode = formatSequenceCode(seqCounter, 3);
-          const nipdVal = String(cols[1] || cols[5] || "").trim();
+          const nipdVal = String(cols[5] || cols[1] || "").trim();
           const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
           parsedBatchStudents.push({
             id_siswa: seqCode,
@@ -644,7 +693,7 @@ function loadLocalHistoryToMemory() {
 }
 
 function populateClassDropdowns() {
-  const classes = [...new Set(cachedStudents.map((s) => s.kelas))].filter(Boolean).sort();
+  const classes = getAvailableClassesFromStudents();
   const optionsHtml = '<option value="ALL">Semua Kelas</option>' + classes.map((c) => `<option value="${c}">${c}</option>`).join("");
   const optionsNoAllHtml = classes.map((c) => `<option value="${c}">${c}</option>`).join("");
 
@@ -682,7 +731,7 @@ async function loadStudentsView() {
 function renderClassSummaryBadges() {
   const badgeContainer = document.getElementById("class-summary-badges");
   if (!badgeContainer) return;
-  const classes = [...new Set(cachedStudents.map((s) => s.kelas))].filter(Boolean).sort();
+  const classes = getAvailableClassesFromStudents();
 
   badgeContainer.innerHTML = classes.map((cls) => {
     const count = cachedStudents.filter((s) => s.kelas === cls && (s.active === undefined || s.active === true)).length;
@@ -753,15 +802,23 @@ function toggleMenuModal() {
 
 function toggleAddStudentModal() {
   const modal = document.getElementById("add-student-modal");
+  if (!modal) return;
   const isHidden = modal.classList.contains("hidden");
 
   if (isHidden) {
+    const { nisNipdEl, kelasEl } = ensureAddStudentFormControls();
     const autoId = generateNextStudentId();
-    document.getElementById("new-std-id").value = autoId;
-    document.getElementById("new-std-nisn").value = "";
-    document.getElementById("new-std-nama").value = "";
-    document.getElementById("new-std-kelas").value = "";
-    document.getElementById("new-std-ttl").value = "";
+    const idEl = document.getElementById("new-std-id");
+    const nisnEl = document.getElementById("new-std-nisn");
+    const namaEl = document.getElementById("new-std-nama");
+    const ttlEl = document.getElementById("new-std-ttl");
+
+    if (idEl) idEl.value = autoId;
+    if (nisnEl) nisnEl.value = "";
+    if (nisNipdEl) nisNipdEl.value = "";
+    if (namaEl) namaEl.value = "";
+    if (kelasEl) kelasEl.value = "";
+    if (ttlEl) ttlEl.value = "";
   }
   modal.classList.toggle("hidden");
 }
@@ -1046,19 +1103,22 @@ function forceCheckAppUpdate() {
 }
 
 async function saveNewStudentToDB() {
+  const { nisNipdEl } = ensureAddStudentFormControls();
   const { maxNum, padLen } = extractSequenceNumberInfo(cachedStudents);
   const fallbackNextId = formatSequenceCode(maxNum + 1, padLen);
-  const rawInputId = document.getElementById("new-std-id").value.trim();
+  const rawInputId = (document.getElementById("new-std-id")?.value || "").trim();
   const idSiswa = rawInputId || fallbackNextId;
-  const nisNipd = document.getElementById("new-std-nisn").value.trim();
-  const nama = document.getElementById("new-std-nama").value.trim();
-  const kelas = document.getElementById("new-std-kelas").value.trim();
-  const ttl = document.getElementById("new-std-ttl").value.trim();
+  const nisn = (document.getElementById("new-std-nisn")?.value || "").trim();
+  const nisNipd = (nisNipdEl?.value || "").trim();
+  const nama = (document.getElementById("new-std-nama")?.value || "").trim();
+  const kelas = (document.getElementById("new-std-kelas")?.value || "").trim();
+  const ttl = (document.getElementById("new-std-ttl")?.value || "").trim();
   const npsn = getCurrentNpsn();
   const schoolId = getCurrentSchoolId();
 
   if (!idSiswa || !nama || !kelas) return alert("ID, Nama, dan Kelas Wajib diisi!");
 
+  const cleanNisn = nisn || "-";
   const cleanNipd = nisNipd || "-";
   const uniqueQr = buildUniqueQrCode(npsn, idSiswa, padLen);
   const newStudentLocal = {
@@ -1066,7 +1126,7 @@ async function saveNewStudentToDB() {
     id_siswa: idSiswa,
     nis: cleanNipd,
     nipd: cleanNipd === "-" ? "" : cleanNipd,
-    nisn: cleanNipd,
+    nisn: cleanNisn,
     nama: nama,
     kelas: kelas,
     ttl: ttl || "-",
@@ -1091,7 +1151,7 @@ async function saveNewStudentToDB() {
         id_siswa: idSiswa,
         nis: cleanNipd,
         nipd: cleanNipd === "-" ? null : cleanNipd,
-        nisn: cleanNipd,
+        nisn: cleanNisn,
         nama_lengkap: nama,
         nama: nama,
         kelas: kelas,
