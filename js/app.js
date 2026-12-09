@@ -70,6 +70,30 @@ function buildSiswaPayload(baseFields, schoolId) {
   return payload;
 }
 
+function findSchoolHeaderElement() {
+  const byId =
+    document.getElementById("app-header-school-name") ||
+    document.getElementById("header-school-name") ||
+    document.getElementById("school-name-header") ||
+    document.getElementById("nama-sekolah-header");
+  if (byId) return byId;
+
+  const candidates = Array.from(document.querySelectorAll("header h1, header h2, header p, header span, nav h1, nav p, nav span"));
+  return candidates.find((el) => {
+    const txt = String(el.textContent || "").trim().toLowerCase();
+    return txt.includes("memuat nama sekolah") || txt.startsWith("npsn ") || txt.includes("belum diatur");
+  }) || null;
+}
+
+function findSchoolNameInputElement() {
+  return (
+    document.getElementById("input-school-name") ||
+    document.getElementById("setting-school-name") ||
+    document.getElementById("nama-sekolah-input") ||
+    document.querySelector('input[name*="school_name" i], input[name*="nama_sekolah" i]')
+  );
+}
+
 function applySchoolIdentityToUI() {
   const npsn = getCurrentNpsn();
   const schoolName = (localStorage.getItem("SCHOOL_NAME") || "").trim();
@@ -77,11 +101,20 @@ function applySchoolIdentityToUI() {
   const principalName = (localStorage.getItem("PRINCIPAL_NAME") || "").trim();
   const principalNip = (localStorage.getItem("PRINCIPAL_NIP") || "").trim();
 
-  const headerEl = document.getElementById("app-header-school-name");
-  const nameInput = document.getElementById("input-school-name");
-  const yearInput = document.getElementById("input-academic-year");
-  const princInput = document.getElementById("input-principal-name");
-  const nipInput = document.getElementById("input-principal-nip");
+  const headerEl = findSchoolHeaderElement();
+  const nameInput = findSchoolNameInputElement();
+  const yearInput =
+    document.getElementById("input-academic-year") ||
+    document.getElementById("setting-academic-year") ||
+    document.getElementById("tahun-ajaran-input");
+  const princInput =
+    document.getElementById("input-principal-name") ||
+    document.getElementById("setting-principal-name") ||
+    document.getElementById("nama-kepsek-input");
+  const nipInput =
+    document.getElementById("input-principal-nip") ||
+    document.getElementById("setting-principal-nip") ||
+    document.getElementById("nip-kepsek-input");
 
   if (headerEl) {
     if (schoolName) {
@@ -89,11 +122,11 @@ function applySchoolIdentityToUI() {
     } else if (npsn) {
       headerEl.innerText = `NPSN ${npsn} (${academicYear})`;
     } else {
-      headerEl.innerText = "Masukkan PIN Sekolah untuk Masuk";
+      headerEl.innerText = "Input PIN Sekolah";
     }
   }
 
-  if (nameInput) nameInput.value = schoolName;
+  if (nameInput) nameInput.value = schoolName || (npsn ? `NPSN ${npsn}` : "");
   if (yearInput) yearInput.value = academicYear;
   if (princInput) princInput.value = principalName;
   if (nipInput) nipInput.value = principalNip;
@@ -105,27 +138,28 @@ function ensureSchoolPinModal() {
 
   modal = document.createElement("div");
   modal.id = "school-pin-login-modal";
-  modal.className = "fixed inset-0 z-[90] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 hidden";
+  modal.className = "fixed inset-0 z-[999] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 hidden";
+  modal.style.cssText = "position:fixed;inset:0;z-index:999;background:rgba(15,23,42,0.75);display:none;align-items:center;justify-content:center;padding:16px;";
   modal.innerHTML = `
-    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-100 space-y-4">
-      <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg">
+    <div style="background:#ffffff;width:100%;max-width:380px;border-radius:24px;padding:20px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:14px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:44px;height:44px;border-radius:16px;background:#ecfdf5;color:#059669;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">
           <i class="fa-solid fa-key"></i>
         </div>
         <div>
-          <h3 class="text-sm font-extrabold text-gray-900">Masuk dengan PIN Sekolah</h3>
-          <p class="text-[11px] text-gray-500">Gunakan PIN terdaftar di portal <b>edumarket.id</b></p>
+          <h3 style="margin:0;font-size:15px;font-weight:800;color:#111827;">Login PIN Sekolah</h3>
+          <p style="margin:2px 0 0;font-size:11px;color:#6b7280;">Masukkan PIN dari portal <b>edumarket.id</b></p>
         </div>
       </div>
 
       <div>
-        <label class="block text-xs font-bold text-gray-700 mb-1">PIN Akses Sekolah</label>
-        <input type="password" id="input-school-pin-code" inputmode="numeric" autocomplete="off" placeholder="Masukkan PIN Sekolah..." class="w-full px-4 py-3 bg-slate-50 border border-gray-300 rounded-2xl text-sm font-extrabold tracking-widest text-center text-gray-900 focus:outline-none focus:border-emerald-600">
-        <p id="school-pin-error-msg" class="text-[11px] font-semibold text-rose-600 mt-1.5 hidden"></p>
+        <label for="input-school-pin-code" style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:6px;">PIN Sekolah</label>
+        <input type="password" id="input-school-pin-code" inputmode="numeric" autocomplete="off" placeholder="Ketik PIN Sekolah..." style="width:100%;box-sizing:border-box;padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;font-size:14px;font-weight:800;letter-spacing:2px;text-align:center;color:#111827;">
+        <p id="school-pin-error-msg" style="margin:6px 0 0;font-size:11px;font-weight:700;color:#dc2626;display:none;"></p>
       </div>
 
-      <button type="button" id="btn-submit-school-pin" onclick="submitSchoolPinLogin()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-extrabold shadow-sm flex items-center justify-center gap-2 transition">
-        <i class="fa-solid fa-right-to-bracket"></i> Verifikasi & Masuk Sekolah
+      <button type="button" id="btn-submit-school-pin" onclick="submitSchoolPinLogin()" style="width:100%;padding:12px 16px;background:#059669;color:#ffffff;border:none;border-radius:16px;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+        <i class="fa-solid fa-right-to-bracket"></i> Masuk Aplikasi Absensi
       </button>
     </div>
   `;
@@ -149,16 +183,111 @@ function openSchoolPinModal() {
   const inputEl = modal.querySelector("#input-school-pin-code");
   if (errEl) {
     errEl.innerText = "";
+    errEl.style.display = "none";
     errEl.classList.add("hidden");
   }
   if (inputEl) inputEl.value = "";
   modal.classList.remove("hidden");
+  modal.style.display = "flex";
   if (inputEl) setTimeout(() => inputEl.focus(), 80);
 }
 
 function closeSchoolPinModal() {
   const modal = document.getElementById("school-pin-login-modal");
-  if (modal) modal.classList.add("hidden");
+  if (modal) {
+    modal.classList.add("hidden");
+    modal.style.display = "none";
+  }
+}
+
+function normalizeStudentFromServerRow(row, fallbackNpsn, fallbackSchoolId) {
+  const r = row || {};
+  const npsnVal = String(r.npsn || fallbackNpsn || getCurrentNpsn() || "").trim();
+  const schoolIdVal = String(r.sekolah_id || r.school_id || fallbackSchoolId || getCurrentSchoolId() || "").trim();
+  const idSiswaVal = String(r.id_siswa || r.id || r.kode_siswa || r.nisn || r.nis || "").trim();
+  const namaVal = String(r.nama_lengkap || r.nama || r.nama_siswa || "").trim();
+  const kelasVal = String(r.kelas || r.rombel || r.nama_kelas || "Umum").trim();
+  const nipdVal = String(r.nipd || r.NIPD || r.nis || r.NIS || "").trim();
+  const nisnVal = String(r.nisn || r.NISN || "-").trim();
+  const qrVal = String(r.kode_qr || r.qr_code_key || buildUniqueQrCode(npsnVal, idSiswaVal, 3) || idSiswaVal).trim();
+  const statusRaw = String(r.status || "Aktif").toLowerCase();
+  const isActive = r.active !== undefined ? Boolean(r.active) : !statusRaw.includes("non");
+
+  return {
+    npsn: npsnVal,
+    sekolah_id: schoolIdVal || null,
+    id_siswa: idSiswaVal,
+    nis: nipdVal || "-",
+    nipd: nipdVal,
+    nisn: nisnVal || "-",
+    nama: namaVal,
+    nama_lengkap: namaVal,
+    kelas: kelasVal || "Umum",
+    ttl: String(r.ttl || r.tempat_tanggal_lahir || "-").trim(),
+    kode_qr: qrVal,
+    qr_code_key: qrVal,
+    active: isActive
+  };
+}
+
+async function fetchAndStoreStudentsFromServer(targetNpsn, targetSchoolId) {
+  const npsn = String(targetNpsn || getCurrentNpsn() || "").trim();
+  const schoolId = String(targetSchoolId || getCurrentSchoolId() || "").trim();
+  if (!navigator.onLine || typeof supabaseClient === "undefined" || !supabaseClient) return [];
+  if (!npsn && !schoolId) return [];
+
+  try {
+    let rows = [];
+
+    if (npsn) {
+      const resByNpsn = await supabaseClient.from("siswa").select("*").eq("npsn", npsn);
+      if (!resByNpsn.error && Array.isArray(resByNpsn.data) && resByNpsn.data.length > 0) {
+        rows = resByNpsn.data;
+      }
+    }
+
+    if (rows.length === 0 && schoolId) {
+      const resBySchool = await supabaseClient.from("siswa").select("*").eq("sekolah_id", schoolId);
+      if (!resBySchool.error && Array.isArray(resBySchool.data) && resBySchool.data.length > 0) {
+        rows = resBySchool.data;
+      }
+    }
+
+    if (rows.length === 0 && npsn) {
+      const resAll = await supabaseClient.from("siswa").select("*");
+      if (!resAll.error && Array.isArray(resAll.data)) {
+        rows = resAll.data.filter((item) => {
+          const itemNpsn = String(item.npsn || "").trim();
+          const itemSchoolId = String(item.sekolah_id || item.school_id || "").trim();
+          return (npsn && itemNpsn === npsn) || (schoolId && itemSchoolId === schoolId);
+        });
+      }
+    }
+
+    const normalized = rows
+      .map((r) => normalizeStudentFromServerRow(r, npsn, schoolId))
+      .filter((s) => s.id_siswa && s.nama);
+
+    if (normalized.length > 0) {
+      if (!db) await initDatabase();
+      await new Promise((resolve) => {
+        const tx = db.transaction("students", "readwrite");
+        const store = tx.objectStore("students");
+        store.clear();
+        normalized.forEach((st) => store.put(st));
+        tx.oncomplete = resolve;
+        tx.onerror = resolve;
+      });
+    }
+
+    cachedStudents = normalized;
+    filterStudentsList();
+    renderClassSummaryBadges();
+    populateClassDropdowns();
+    return normalized;
+  } catch (e) {
+    return [];
+  }
 }
 
 async function submitSchoolPinLogin() {
@@ -171,6 +300,7 @@ async function submitSchoolPinLogin() {
   if (!pinVal) {
     if (errEl) {
       errEl.innerText = "Silakan masukkan PIN sekolah terlebih dahulu.";
+      errEl.style.display = "block";
       errEl.classList.remove("hidden");
     }
     return;
@@ -179,6 +309,7 @@ async function submitSchoolPinLogin() {
   if (!navigator.onLine) {
     if (errEl) {
       errEl.innerText = "Perangkat offline. Hubungkan internet untuk verifikasi PIN.";
+      errEl.style.display = "block";
       errEl.classList.remove("hidden");
     }
     return;
@@ -188,7 +319,10 @@ async function submitSchoolPinLogin() {
     btnEl.disabled = true;
     btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Memverifikasi PIN...`;
   }
-  if (errEl) errEl.classList.add("hidden");
+  if (errEl) {
+    errEl.style.display = "none";
+    errEl.classList.add("hidden");
+  }
 
   try {
     const { data, error } = await supabaseClient.rpc("verifikasi_pin_sekolah", {
@@ -204,6 +338,7 @@ async function submitSchoolPinLogin() {
       const msg = (data && data.message) || "PIN tidak valid atau modul sekolah belum aktif.";
       if (errEl) {
         errEl.innerText = msg;
+        errEl.style.display = "block";
         errEl.classList.remove("hidden");
       }
       return;
@@ -213,19 +348,23 @@ async function submitSchoolPinLogin() {
     applySchoolIdentityToUI();
     closeSchoolPinModal();
 
-    await loadSchoolSettingsFromServer(data.npsn);
-    await autoDownloadMasterStudents();
+    await loadSchoolSettingsFromServer(data.npsn, data.sekolah_id);
+    if (typeof autoDownloadMasterStudents === "function") {
+      await autoDownloadMasterStudents();
+    }
+    await fetchAndStoreStudentsFromServer(data.npsn, data.sekolah_id);
     await loadHariLiburFromServer();
     alert(`Berhasil masuk sebagai ${localStorage.getItem("SCHOOL_NAME") || data.nama_sekolah}!`);
   } catch (err) {
     if (errEl) {
       errEl.innerText = err && err.message ? err.message : "Terjadi kesalahan saat verifikasi PIN.";
+      errEl.style.display = "block";
       errEl.classList.remove("hidden");
     }
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> Verifikasi & Masuk Sekolah`;
+      btnEl.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> Masuk Aplikasi Absensi`;
     }
   }
 }
@@ -236,11 +375,12 @@ async function promptDirectSchoolLoginIfNeeded() {
   const urlNpsn = (urlParams.get("npsn") || "").trim();
   const urlSchoolId = (urlParams.get("sekolah_id") || urlParams.get("school_id") || "").trim();
 
-  if (urlNpsn) {
+  if (urlNpsn || urlSchoolId) {
     setActiveSchoolSession(urlNpsn, urlSchoolId, "");
     applySchoolIdentityToUI();
     if (navigator.onLine) {
-      await loadSchoolSettingsFromServer(urlNpsn);
+      await loadSchoolSettingsFromServer(urlNpsn, urlSchoolId);
+      await fetchAndStoreStudentsFromServer(urlNpsn, urlSchoolId);
     }
     return true;
   }
@@ -250,11 +390,12 @@ async function promptDirectSchoolLoginIfNeeded() {
     const inputEl = modal.querySelector("#input-school-pin-code");
     if (inputEl) inputEl.value = urlPin;
     await submitSchoolPinLogin();
-    if (getCurrentNpsn()) return true;
+    if (getCurrentNpsn() || getCurrentSchoolId()) return true;
   }
 
   const existingNpsn = getCurrentNpsn();
-  if (existingNpsn) {
+  const existingSchoolId = getCurrentSchoolId();
+  if (existingNpsn || existingSchoolId) {
     applySchoolIdentityToUI();
     return true;
   }
@@ -264,22 +405,29 @@ async function promptDirectSchoolLoginIfNeeded() {
   return false;
 }
 
-async function loadSchoolSettingsFromServer(targetNpsn) {
+async function loadSchoolSettingsFromServer(targetNpsn, targetSchoolId) {
   const npsn = String(targetNpsn || getCurrentNpsn() || "").trim();
-  if (!navigator.onLine || !npsn || typeof supabaseClient === "undefined" || !supabaseClient) return;
+  const schoolId = String(targetSchoolId || getCurrentSchoolId() || "").trim();
+  if (!navigator.onLine || typeof supabaseClient === "undefined" || !supabaseClient) return;
+  if (!npsn && !schoolId) return;
 
   try {
-    const { data, error } = await supabaseClient
-      .from("pengaturan")
-      .select("kunci, nilai, sekolah_id")
-      .eq("npsn", npsn);
+    let data = [];
+    if (npsn) {
+      const res = await supabaseClient.from("pengaturan").select("kunci, nilai, sekolah_id, npsn").eq("npsn", npsn);
+      if (!res.error && Array.isArray(res.data)) data = res.data;
+    }
+    if (data.length === 0 && schoolId) {
+      const resById = await supabaseClient.from("pengaturan").select("kunci, nilai, sekolah_id, npsn").eq("sekolah_id", schoolId);
+      if (!resById.error && Array.isArray(resById.data)) data = resById.data;
+    }
 
-    if (!error && Array.isArray(data) && data.length > 0) {
+    if (Array.isArray(data) && data.length > 0) {
       data.forEach((row) => {
         const key = String(row.kunci || "").trim();
         const val = String(row.nilai || "").trim();
-        if (row.sekolah_id && !getCurrentSchoolId()) {
-          setActiveSchoolSession(npsn, row.sekolah_id, "");
+        if ((row.npsn || row.sekolah_id) && (!getCurrentNpsn() || !getCurrentSchoolId())) {
+          setActiveSchoolSession(row.npsn || npsn, row.sekolah_id || schoolId, "");
         }
         if (key === "SCHOOL_NAME" && val) localStorage.setItem("SCHOOL_NAME", val);
         if (key === "ACADEMIC_YEAR") localStorage.setItem("ACADEMIC_YEAR", val || "2026/2027");
@@ -986,11 +1134,17 @@ function populateClassDropdowns() {
 async function loadStudentsView() {
   if (!db) await initDatabase();
   const tx = db.transaction("students", "readonly");
-  tx.objectStore("students").getAll().onsuccess = (e) => {
+  tx.objectStore("students").getAll().onsuccess = async (e) => {
     const rawList = e.target.result || [];
     cachedStudents = typeof isCorruptedStudentRecord === "function"
       ? rawList.filter((s) => !isCorruptedStudentRecord(s))
       : rawList;
+
+    if (cachedStudents.length === 0 && navigator.onLine && (getCurrentNpsn() || getCurrentSchoolId())) {
+      await fetchAndStoreStudentsFromServer();
+      return;
+    }
+
     filterStudentsList();
     renderClassSummaryBadges();
 
@@ -1024,16 +1178,26 @@ function filterStudentsList() {
   const q = searchEl.value.toLowerCase();
   const cls = classEl.value;
   const activeStudents = cachedStudents.filter((s) => s.active === undefined || s.active === true);
-  document.getElementById("std-count-total").innerText = activeStudents.length;
+  const totalEl = document.getElementById("std-count-total");
+  if (totalEl) totalEl.innerText = activeStudents.length;
 
   const filtered = activeStudents.filter((s) => {
     const nisNipd = resolveNisNipd(s).toLowerCase();
-    const matchQ = s.nama.toLowerCase().includes(q) || s.id_siswa.toLowerCase().includes(q) || nisNipd.includes(q) || (s.nisn && s.nisn.includes(q));
+    const matchQ = (s.nama || "").toLowerCase().includes(q) || (s.id_siswa || "").toLowerCase().includes(q) || nisNipd.includes(q) || (s.nisn && s.nisn.includes(q));
     const matchC = cls === "ALL" || s.kelas === cls;
     return matchQ && matchC;
   });
-  document.getElementById("std-count-filtered").innerText = filtered.length;
+  const filteredEl = document.getElementById("std-count-filtered");
+  if (filteredEl) filteredEl.innerText = filtered.length;
+
   const container = document.getElementById("students-list-container");
+  if (!container) return;
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="text-xs text-gray-400 text-center py-4">Belum ada data siswa terbaca.</div>`;
+    return;
+  }
+
   container.innerHTML = filtered.map((s) => `
     <div class="bg-white p-3 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
       <div><h4 class="font-bold text-xs text-gray-900">${s.nama}</h4><p class="text-[10px] text-gray-500">ID: ${s.id_siswa} | NIS/NIPD: ${resolveNisNipd(s)}</p></div>
@@ -1390,10 +1554,11 @@ async function saveHariLiburNew() {
 }
 
 async function saveSchoolSettings() {
-  const schoolName = (document.getElementById("input-school-name")?.value || "").trim();
-  const academicYear = (document.getElementById("input-academic-year")?.value || "2026/2027").trim() || "2026/2027";
-  const principalName = (document.getElementById("input-principal-name")?.value || "").trim();
-  const principalNip = (document.getElementById("input-principal-nip")?.value || "").trim();
+  const nameInput = findSchoolNameInputElement();
+  const schoolName = String((nameInput && nameInput.value) || "").trim();
+  const academicYear = String((document.getElementById("input-academic-year")?.value) || "2026/2027").trim() || "2026/2027";
+  const principalName = String((document.getElementById("input-principal-name")?.value) || "").trim();
+  const principalNip = String((document.getElementById("input-principal-nip")?.value) || "").trim();
   const npsn = getCurrentNpsn();
   const schoolId = getCurrentSchoolId();
 
@@ -1473,7 +1638,7 @@ async function executeMassPromotion() {
       )
     );
     await supabaseClient.from("siswa").upsert(updatesData, { onConflict: "npsn,id_siswa" });
-    autoDownloadMasterStudents();
+    await fetchAndStoreStudentsFromServer(npsn, schoolId);
   }
 }
 
@@ -1604,9 +1769,15 @@ setInterval(() => {
 
 window.addEventListener("online", () => {
   syncQueueToGAS();
-  autoDownloadMasterStudents();
+  if (typeof autoDownloadMasterStudents === "function") autoDownloadMasterStudents();
+  fetchAndStoreStudentsFromServer();
   loadHariLiburFromServer();
   loadSchoolSettingsFromServer();
+});
+
+window.addEventListener("DOMContentLoaded", () => {
+  ensureSchoolPinModal();
+  applySchoolIdentityToUI();
 });
 
 window.onload = async () => {
@@ -1614,6 +1785,7 @@ window.onload = async () => {
   if (storedRole) currentUserRole = storedRole;
   updateRoleUI();
 
+  ensureSchoolPinModal();
   applySchoolIdentityToUI();
 
   const d = new Date();
@@ -1628,19 +1800,22 @@ window.onload = async () => {
   if (dashDateFilter) dashDateFilter.value = todayRealStr;
 
   await initDatabase();
-  await loadStudentsView();
-  populateClassDropdowns();
   renderDaysConfigForm();
 
   const hasSchoolSession = await promptDirectSchoolLoginIfNeeded();
 
   if (navigator.onLine && hasSchoolSession) {
     await loadSchoolSettingsFromServer();
-    autoDownloadMasterStudents(todayRealStr);
-    loadHariLiburFromServer();
+    if (typeof autoDownloadMasterStudents === "function") {
+      await autoDownloadMasterStudents(todayRealStr);
+    }
+    await fetchAndStoreStudentsFromServer();
+    await loadHariLiburFromServer();
   } else if (!navigator.onLine) {
     loadLocalHistoryToMemory();
   }
 
+  await loadStudentsView();
+  populateClassDropdowns();
   refreshRealtimeSessionUI();
 };
