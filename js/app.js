@@ -44,12 +44,63 @@ function buildSiswaPayload(baseFields, schoolId) {
   return payload;
 }
 
-function buildUniqueQrCode(npsn, idSiswa) {
+function extractSequenceNumberInfo(studentList) {
+  let maxNum = 0;
+  let padLen = 3;
+
+  (studentList || []).forEach((s) => {
+    const rawId = String((s && s.id_siswa) || "").trim();
+    const rawQr = String((s && (s.kode_qr || s.qr_code_key)) || "").trim();
+    const npsnVal = String((s && s.npsn) || getCurrentNpsn() || "").trim();
+
+    let suffixDigits = "";
+    const trailingMatch = rawId.match(/(\d+)$/);
+    if (trailingMatch) {
+      suffixDigits = trailingMatch[1];
+    } else if (rawQr) {
+      const withoutNpsn = npsnVal && rawQr.startsWith(npsnVal) ? rawQr.slice(npsnVal.length) : rawQr;
+      const qrMatch = withoutNpsn.match(/(\d+)$/);
+      if (qrMatch) suffixDigits = qrMatch[1];
+    }
+
+    if (suffixDigits) {
+      const parsed = parseInt(suffixDigits, 10);
+      if (!isNaN(parsed) && parsed > maxNum) {
+        maxNum = parsed;
+        padLen = Math.max(3, suffixDigits.length);
+      }
+    }
+  });
+
+  return { maxNum, padLen };
+}
+
+function formatSequenceCode(num, padLen) {
+  const width = Math.max(3, Number(padLen) || 3);
+  return String(num).padStart(width, "0");
+}
+
+function buildUniqueQrCode(npsn, seqOrId, padLen) {
   const cleanNpsn = String(npsn || "").trim();
-  const cleanId = String(idSiswa || "").trim();
-  if (!cleanId) return "";
-  if (cleanNpsn && cleanId.startsWith(cleanNpsn)) return cleanId;
-  return cleanNpsn ? `${cleanNpsn}${cleanId}` : cleanId;
+  const rawVal = String(seqOrId || "").trim();
+  if (!rawVal) return "";
+
+  let seqCode = rawVal;
+  if (/^\d+$/.test(rawVal)) {
+    const width = Math.max(3, Number(padLen) || Math.max(3, rawVal.length));
+    seqCode = String(parseInt(rawVal, 10)).padStart(width, "0");
+  } else {
+    const trailingDigits = rawVal.match(/(\d+)$/);
+    if (trailingDigits) {
+      const width = Math.max(3, Number(padLen) || Math.max(3, trailingDigits[1].length));
+      seqCode = String(parseInt(trailingDigits[1], 10)).padStart(width, "0");
+    }
+  }
+
+  if (cleanNpsn && seqCode.startsWith(cleanNpsn)) {
+    return seqCode;
+  }
+  return cleanNpsn ? `${cleanNpsn}${seqCode}` : seqCode;
 }
 
 function resolveNisNipd(studentObj) {
@@ -226,12 +277,11 @@ async function previewCSVFile() {
     if (window.DapodikImporter && typeof window.DapodikImporter.parseDapodikFile === "function") {
       const res = await window.DapodikImporter.parseDapodikFile(file, { npsn });
       parsedBatchStudents = (res.students || []).map((st, idx) => {
-        const seqCode = "S" + String(idx + 1).padStart(2, "0");
-        const rawId = String(st.id_siswa || "").trim();
-        const idSiswa = rawId || seqCode;
+        const seqCode = formatSequenceCode(idx + 1, 3);
         const nipdVal = String(st.nipd || st.nis || st.nisn || "").trim();
+        const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
         return {
-          id_siswa: idSiswa,
+          id_siswa: seqCode,
           nis: nipdVal || "-",
           nipd: nipdVal,
           nisn: st.nisn || "-",
@@ -240,6 +290,8 @@ async function previewCSVFile() {
           jk: st.jk || "",
           no_hp: st.no_hp || "",
           ttl: st.ttl || "-",
+          kode_qr: qrKey,
+          qr_code_key: qrKey,
           active: true
         };
       });
@@ -248,20 +300,26 @@ async function previewCSVFile() {
     if (parsedBatchStudents.length === 0 && !isExcel) {
       const text = await file.text();
       const lines = text.split(/\r\n|\n/);
+      let seqCounter = 0;
       for (let i = 1; i < lines.length; i++) {
         if (!lines[i].trim()) continue;
         const cols = parseCSVLine(lines[i]);
 
-        if (cols.length >= 3 && cols[0]) {
+        if (cols.length >= 3 && cols[2]) {
+          seqCounter += 1;
+          const seqCode = formatSequenceCode(seqCounter, 3);
           const nipdVal = String(cols[1] || cols[5] || "").trim();
+          const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
           parsedBatchStudents.push({
-            id_siswa: String(cols[0]).trim(),
+            id_siswa: seqCode,
             nis: nipdVal || "-",
             nipd: nipdVal,
             nisn: cols[1] || "-",
             nama: cols[2] || "",
             kelas: cols[3] || "Umum",
             ttl: cols[4] || "-",
+            kode_qr: qrKey,
+            qr_code_key: qrKey,
             active: true
           });
         }
@@ -277,7 +335,7 @@ async function previewCSVFile() {
             <span class="text-[9px] font-extrabold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded">${s.kelas}</span>
           </div>
           <div class="text-[9px] text-gray-500 flex justify-between">
-            <span>ID: ${s.id_siswa} | NIS/NIPD: ${resolveNisNipd(s)}</span>
+            <span>ID: ${s.id_siswa} | QR: ${s.kode_qr || buildUniqueQrCode(npsn, s.id_siswa, 3)} | NIS/NIPD: ${resolveNisNipd(s)}</span>
             <span class="font-bold text-gray-700">TTL: ${s.ttl || "-"}</span>
           </div>
         </div>
@@ -305,15 +363,18 @@ async function processBatchUploadSiswa() {
   btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan ${parsedBatchStudents.length} Siswa...`;
 
   try {
+    const padLen = Math.max(3, String(parsedBatchStudents.length).length);
     const normalizedBatch = parsedBatchStudents.map((s, idx) => {
-      const seqCode = "S" + String(idx + 1).padStart(2, "0");
-      const baseId = String(s.id_siswa || seqCode).trim();
+      const seqCode = formatSequenceCode(idx + 1, padLen);
       const nipdVal = String(s.nipd || s.nis || "").trim();
+      const uniqueQr = buildUniqueQrCode(npsn, seqCode, padLen);
       return {
         ...s,
-        id_siswa: baseId,
+        id_siswa: seqCode,
         nis: nipdVal || "-",
-        nipd: nipdVal
+        nipd: nipdVal,
+        kode_qr: uniqueQr,
+        qr_code_key: uniqueQr
       };
     });
 
@@ -341,13 +402,13 @@ async function processBatchUploadSiswa() {
     if (navigator.onLine) {
       try {
         const mappedForSupabase = normalizedBatch.map((s) => {
-          const baseId = String(s.id_siswa).trim();
-          const uniqueQr = buildUniqueQrCode(npsn, baseId);
+          const seqCode = String(s.id_siswa).trim();
+          const uniqueQr = buildUniqueQrCode(npsn, seqCode, padLen);
           const nisNipd = resolveNisNipd(s);
           return buildSiswaPayload(
             {
               npsn: npsn,
-              id_siswa: baseId,
+              id_siswa: seqCode,
               nis: nisNipd,
               nipd: nisNipd === "-" ? null : nisNipd,
               nisn: s.nisn,
@@ -660,30 +721,9 @@ function filterStudentsList() {
 }
 
 function generateNextStudentId() {
-  if (!cachedStudents || cachedStudents.length === 0) return "S01";
-  let maxNum = 0;
-  let padLen = 2;
-  let prefix = "S";
-  cachedStudents.forEach((s) => {
-    if (s.id_siswa) {
-      const cleanId = String(s.id_siswa).trim();
-      const match = cleanId.match(/^([a-zA-Z]+)(\d+)$/);
-      if (match) {
-        prefix = match[1];
-        const num = parseInt(match[2], 10);
-        if (!isNaN(num) && num > maxNum) {
-          maxNum = num;
-          padLen = Math.max(2, match[2].length);
-        }
-      } else {
-        const numOnly = parseInt(cleanId.replace(/\D/g, ""), 10);
-        if (!isNaN(numOnly) && numOnly > maxNum) maxNum = numOnly;
-      }
-    }
-  });
-  if (maxNum === 0) return "S01";
-  const nextNum = String(maxNum + 1).padStart(padLen, "0");
-  return prefix + nextNum;
+  const { maxNum, padLen } = extractSequenceNumberInfo(cachedStudents);
+  const nextNum = maxNum + 1;
+  return formatSequenceCode(nextNum, padLen);
 }
 
 function toggleView(viewName) {
@@ -797,7 +837,9 @@ async function saveEditStudentDetails() {
 
   const std = cachedStudents.find((s) => s.id_siswa === idSiswa);
   if (std) {
+    const { padLen } = extractSequenceNumberInfo(cachedStudents);
     const cleanNipd = nisNipdInput || std.nipd || std.nis || "-";
+    const uniqueQr = buildUniqueQrCode(npsn, std.id_siswa, padLen);
     std.nama = nama;
     std.nis = cleanNipd;
     std.nipd = cleanNipd === "-" ? "" : cleanNipd;
@@ -805,6 +847,8 @@ async function saveEditStudentDetails() {
     std.kelas = kelas;
     std.ttl = ttl;
     std.active = isActive;
+    std.kode_qr = uniqueQr;
+    std.qr_code_key = uniqueQr;
     if (npsn) std.npsn = npsn;
     if (schoolId) std.sekolah_id = schoolId;
 
@@ -821,16 +865,15 @@ async function saveEditStudentDetails() {
 
       if (navigator.onLine && npsn) {
         try {
-          const uniqueQr = buildUniqueQrCode(npsn, std.id_siswa);
           const payload = buildSiswaPayload(
             {
               npsn: npsn,
               id_siswa: std.id_siswa,
               nis: cleanNipd,
               nipd: cleanNipd === "-" ? null : cleanNipd,
+              nisn: std.nisn,
               nama_lengkap: std.nama,
               nama: std.nama,
-              nisn: std.nisn,
               kelas: std.kelas,
               ttl: std.ttl,
               status: std.active ? "Aktif" : "Non-Aktif",
@@ -1003,7 +1046,10 @@ function forceCheckAppUpdate() {
 }
 
 async function saveNewStudentToDB() {
-  const idSiswa = document.getElementById("new-std-id").value.trim();
+  const { maxNum, padLen } = extractSequenceNumberInfo(cachedStudents);
+  const fallbackNextId = formatSequenceCode(maxNum + 1, padLen);
+  const rawInputId = document.getElementById("new-std-id").value.trim();
+  const idSiswa = rawInputId || fallbackNextId;
   const nisNipd = document.getElementById("new-std-nisn").value.trim();
   const nama = document.getElementById("new-std-nama").value.trim();
   const kelas = document.getElementById("new-std-kelas").value.trim();
@@ -1014,6 +1060,7 @@ async function saveNewStudentToDB() {
   if (!idSiswa || !nama || !kelas) return alert("ID, Nama, dan Kelas Wajib diisi!");
 
   const cleanNipd = nisNipd || "-";
+  const uniqueQr = buildUniqueQrCode(npsn, idSiswa, padLen);
   const newStudentLocal = {
     npsn,
     id_siswa: idSiswa,
@@ -1023,6 +1070,8 @@ async function saveNewStudentToDB() {
     nama: nama,
     kelas: kelas,
     ttl: ttl || "-",
+    kode_qr: uniqueQr,
+    qr_code_key: uniqueQr,
     active: true
   };
   if (schoolId) newStudentLocal.sekolah_id = schoolId;
@@ -1036,7 +1085,6 @@ async function saveNewStudentToDB() {
   };
 
   if (navigator.onLine && npsn) {
-    const uniqueQr = buildUniqueQrCode(npsn, idSiswa);
     const newStudentSupabase = buildSiswaPayload(
       {
         npsn: npsn,
