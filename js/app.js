@@ -117,12 +117,20 @@ function getAvailableClassesFromStudents() {
   return [...new Set(fromCache.filter(Boolean))].sort((a, b) => a.localeCompare(b, "id"));
 }
 
+function escapeHtmlAttr(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 function ensureAddStudentFormControls() {
   const modal = document.getElementById("add-student-modal");
   if (!modal) return { nisNipdEl: null, kelasEl: null };
 
-  let nisNipdEl = document.getElementById("new-std-nis-nipd") || document.getElementById("new-std-nipd");
-  const nisnEl = document.getElementById("new-std-nisn");
+  let nisNipdEl = modal.querySelector("#new-std-nis-nipd") || modal.querySelector("#new-std-nipd");
+  const nisnEl = modal.querySelector("#new-std-nisn");
   if (!nisNipdEl && nisnEl) {
     const parentBox = nisnEl.parentElement;
     if (parentBox) {
@@ -134,30 +142,45 @@ function ensureAddStudentFormControls() {
         <input type="text" id="new-std-nis-nipd" placeholder="Nomor Induk Siswa / NIPD" class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:border-emerald-600">
       `;
       parentBox.insertAdjacentElement("afterend", wrapper);
-      nisNipdEl = document.getElementById("new-std-nis-nipd");
+      nisNipdEl = modal.querySelector("#new-std-nis-nipd");
     }
   }
 
   const classes = getAvailableClassesFromStudents();
   const selectOptionsHtml =
     '<option value="">-- Pilih Kelas --</option>' +
-    classes.map((cls) => `<option value="${cls.replace(/"/g, "&quot;")}">${cls}</option>`).join("");
+    classes.map((cls) => `<option value="${escapeHtmlAttr(cls)}">${escapeHtmlAttr(cls)}</option>`).join("");
 
-  let kelasEl = document.getElementById("new-std-kelas");
+  let kelasEl = modal.querySelector("#new-std-kelas");
   if (kelasEl) {
+    const prevVal = String(kelasEl.value || "").trim();
     if (kelasEl.tagName !== "SELECT") {
       const selectEl = document.createElement("select");
       selectEl.id = "new-std-kelas";
       selectEl.className =
         kelasEl.className ||
         "w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-bold text-gray-800 focus:outline-none focus:border-emerald-600";
-      kelasEl.replaceWith(selectEl);
+      kelasEl.parentNode.replaceChild(selectEl, kelasEl);
       kelasEl = selectEl;
     }
     kelasEl.innerHTML = selectOptionsHtml;
+    if (prevVal && classes.includes(prevVal)) {
+      kelasEl.value = prevVal;
+    }
   }
 
   return { nisNipdEl, kelasEl };
+}
+
+function getSelectedKelasValue(kelasEl) {
+  if (!kelasEl) return "";
+  const directVal = String(kelasEl.value || "").trim();
+  if (directVal) return directVal;
+  if (kelasEl.tagName === "SELECT" && kelasEl.selectedIndex >= 0) {
+    const opt = kelasEl.options[kelasEl.selectedIndex];
+    return String((opt && (opt.value || opt.textContent)) || "").trim();
+  }
+  return "";
 }
 
 function renderMenuModalGrid() {
@@ -694,8 +717,8 @@ function loadLocalHistoryToMemory() {
 
 function populateClassDropdowns() {
   const classes = getAvailableClassesFromStudents();
-  const optionsHtml = '<option value="ALL">Semua Kelas</option>' + classes.map((c) => `<option value="${c}">${c}</option>`).join("");
-  const optionsNoAllHtml = classes.map((c) => `<option value="${c}">${c}</option>`).join("");
+  const optionsHtml = '<option value="ALL">Semua Kelas</option>' + classes.map((c) => `<option value="${escapeHtmlAttr(c)}">${escapeHtmlAttr(c)}</option>`).join("");
+  const optionsNoAllHtml = classes.map((c) => `<option value="${escapeHtmlAttr(c)}">${escapeHtmlAttr(c)}</option>`).join("");
 
   const stdFilter = document.getElementById("filter-class-select");
   const monFilter = document.getElementById("monitoring-class-filter");
@@ -736,8 +759,8 @@ function renderClassSummaryBadges() {
   badgeContainer.innerHTML = classes.map((cls) => {
     const count = cachedStudents.filter((s) => s.kelas === cls && (s.active === undefined || s.active === true)).length;
     return `
-      <button onclick="document.getElementById('filter-class-select').value='${cls}'; filterStudentsList();" class="flex-shrink-0 px-2.5 py-1 bg-white border border-gray-200 rounded-lg text-[10px] font-bold text-gray-700 shadow-sm hover:border-blue-400">
-        ${cls}: <span class="text-blue-600 font-extrabold">${count}</span>
+      <button onclick="document.getElementById('filter-class-select').value='${escapeHtmlAttr(cls)}'; filterStudentsList();" class="flex-shrink-0 px-2.5 py-1 bg-white border border-gray-200 rounded-lg text-[10px] font-bold text-gray-700 shadow-sm hover:border-blue-400">
+        ${escapeHtmlAttr(cls)}: <span class="text-blue-600 font-extrabold">${count}</span>
       </button>
     `;
   }).join("");
@@ -808,10 +831,10 @@ function toggleAddStudentModal() {
   if (isHidden) {
     const { nisNipdEl, kelasEl } = ensureAddStudentFormControls();
     const autoId = generateNextStudentId();
-    const idEl = document.getElementById("new-std-id");
-    const nisnEl = document.getElementById("new-std-nisn");
-    const namaEl = document.getElementById("new-std-nama");
-    const ttlEl = document.getElementById("new-std-ttl");
+    const idEl = modal.querySelector("#new-std-id");
+    const nisnEl = modal.querySelector("#new-std-nisn");
+    const namaEl = modal.querySelector("#new-std-nama");
+    const ttlEl = modal.querySelector("#new-std-ttl");
 
     if (idEl) idEl.value = autoId;
     if (nisnEl) nisnEl.value = "";
@@ -1103,20 +1126,30 @@ function forceCheckAppUpdate() {
 }
 
 async function saveNewStudentToDB() {
-  const { nisNipdEl } = ensureAddStudentFormControls();
+  const modal = document.getElementById("add-student-modal");
+  const { nisNipdEl, kelasEl } = ensureAddStudentFormControls();
   const { maxNum, padLen } = extractSequenceNumberInfo(cachedStudents);
   const fallbackNextId = formatSequenceCode(maxNum + 1, padLen);
-  const rawInputId = (document.getElementById("new-std-id")?.value || "").trim();
+
+  const idEl = (modal && modal.querySelector("#new-std-id")) || document.getElementById("new-std-id");
+  const nisnEl = (modal && modal.querySelector("#new-std-nisn")) || document.getElementById("new-std-nisn");
+  const namaEl = (modal && modal.querySelector("#new-std-nama")) || document.getElementById("new-std-nama");
+  const ttlEl = (modal && modal.querySelector("#new-std-ttl")) || document.getElementById("new-std-ttl");
+  const activeKelasEl = kelasEl || (modal && modal.querySelector("#new-std-kelas")) || document.getElementById("new-std-kelas");
+
+  const rawInputId = String((idEl && idEl.value) || "").trim();
   const idSiswa = rawInputId || fallbackNextId;
-  const nisn = (document.getElementById("new-std-nisn")?.value || "").trim();
-  const nisNipd = (nisNipdEl?.value || "").trim();
-  const nama = (document.getElementById("new-std-nama")?.value || "").trim();
-  const kelas = (document.getElementById("new-std-kelas")?.value || "").trim();
-  const ttl = (document.getElementById("new-std-ttl")?.value || "").trim();
+  const nisn = String((nisnEl && nisnEl.value) || "").trim();
+  const nisNipd = String((nisNipdEl && nisNipdEl.value) || "").trim();
+  const nama = String((namaEl && namaEl.value) || "").trim();
+  const kelas = getSelectedKelasValue(activeKelasEl);
+  const ttl = String((ttlEl && ttlEl.value) || "").trim();
   const npsn = getCurrentNpsn();
   const schoolId = getCurrentSchoolId();
 
-  if (!idSiswa || !nama || !kelas) return alert("ID, Nama, dan Kelas Wajib diisi!");
+  if (!idSiswa || !nama || !kelas) {
+    return alert("ID, Nama, dan Kelas Wajib diisi!");
+  }
 
   const cleanNisn = nisn || "-";
   const cleanNipd = nisNipd || "-";
