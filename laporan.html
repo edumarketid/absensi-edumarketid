@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Laporan Absensi Siswa</title>
-<script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#172033}
@@ -46,7 +46,7 @@ body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#172033}
 <div class="wrap">
 <div class="head no-print">
   <div><h1>LAPORAN ABSENSI SISWA</h1><p>Harian, mingguan, bulanan, semester, dan tahunan.</p></div>
-  <div class="actions"><button class="btn light" onclick="window.close()">Tutup</button><button class="btn primary" onclick="cetak()">Cetak Laporan</button></div>
+  <div class="actions"><button type="button" class="btn light" onclick="window.close()">Tutup</button><button type="button" class="btn primary" onclick="cetak()">Cetak Laporan</button></div>
 </div>
 <div class="grid no-print">
 <section class="panel">
@@ -55,11 +55,14 @@ body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#172033}
   <div class="field"><label>Upload Kop Sekolah</label><input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp"></div>
   <div class="logo-preview" id="logoPreview">Belum ada kop sekolah.</div>
   <div class="row">
-    <div class="field"><label>Nama Sekolah</label><input id="namaSekolahGlobal" placeholder="Nama sekolah"></div><div class="field"><label>Nama Kepala Sekolah</label><input id="namaKepala" placeholder="Nama lengkap"></div>
-    <div class="field"><label>NIP Kepala Sekolah</label><input id="nipKepala" placeholder="NIP"></div>
+    <div class="field"><label>Nama Sekolah</label><input id="namaSekolahGlobal" placeholder="Nama sekolah"></div>
+    <div class="field"><label>Nama Kepala Sekolah</label><input id="namaKepala" placeholder="Nama lengkap"></div>
   </div>
-  <div class="field"><label>Tempat Tanda Tangan</label><input id="tempatTtd" value="" placeholder="Contoh: Wangi-Wangi"></div>
-  <button class="btn primary" onclick="simpanPengaturan()">Simpan Pengaturan</button>
+  <div class="row">
+    <div class="field"><label>NIP Kepala Sekolah</label><input id="nipKepala" placeholder="NIP"></div>
+    <div class="field"><label>Tempat Tanda Tangan</label><input id="tempatTtd" value="" placeholder="Contoh: Wangi-Wangi"></div>
+  </div>
+  <button type="button" class="btn primary" onclick="simpanPengaturan()">Simpan Pengaturan</button>
   <div id="statusSimpan" class="status"></div>
 </section>
 <section class="panel">
@@ -90,8 +93,8 @@ body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#172033}
     <div class="field"><label>Kelas</label><select id="kelas"><option value="">Semua Kelas</option></select></div>
   </div>
   <div class="actions">
-    <button class="btn primary" onclick="buatLaporan()">Tampilkan Laporan</button>
-    <button class="btn light" onclick="resetForm()">Reset</button>
+    <button type="button" class="btn primary" onclick="buatLaporan()">Tampilkan Laporan</button>
+    <button type="button" class="btn light" onclick="resetForm()">Reset</button>
   </div>
   <div id="loading" class="status"></div>
 </section>
@@ -127,9 +130,9 @@ body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#172033}
 </div>
 
 <script>
-const PORTAL_SB_URL = "[https://dxajtfkjewarkcohnizt.supabase.co](https://dxajtfkjewarkcohnizt.supabase.co)";
+const PORTAL_SB_URL = "https://dxajtfkjewarkcohnizt.supabase.co";
 const PORTAL_SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4YWp0ZmtqZXdhcmtjb2huaXp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MjM3MjYsImV4cCI6MjExMjI5OTcyNn0.2oRM49BZNiBCwbrdikXKusqzpr4grQOqR0RGB9B1uUM";
-const supabaseClient = supabase.createClient(PORTAL_SB_URL, PORTAL_SB_KEY);
+const supabaseClient = window.supabase.createClient(PORTAL_SB_URL, PORTAL_SB_KEY);
 
 function resolveNpsn() {
   const params = new URLSearchParams(window.location.search);
@@ -158,7 +161,19 @@ function esc(x) {
 }
 function fmt(x) { return new Intl.NumberFormat("id-ID").format(Number(x) || 0); }
 function pct(x) { return (Number(x) || 0).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + "%"; }
-function today() { return new Date().toISOString().slice(0, 10); }
+function today() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function isStudentActive(s) {
+  if (s.active !== undefined && s.active !== null) return Boolean(s.active);
+  const st = String(s.status || "Aktif").trim().toLowerCase();
+  return !st.includes("non");
+}
 
 async function loadSettings() {
   const npsn = resolveNpsn();
@@ -176,15 +191,16 @@ async function loadSettings() {
 
     allStudentsList = (stdData || [])
       .map((s) => ({
-        id_siswa: s.id_siswa || s.id,
-        nama: s.nama_lengkap || s.nama || "",
+        id_siswa: String(s.id_siswa || s.id || "").trim(),
+        nama: String(s.nama_lengkap || s.nama || "").trim(),
         nisn: s.nisn || "-",
         kelas: s.kelas || "",
-        active: s.status ? s.status === "Aktif" : s.active !== undefined ? s.active : true
+        active: isStudentActive(s)
       }))
-      .filter((s) => s.active);
+      .filter((s) => s.active && s.id_siswa && s.nama)
+      .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 
-    const classes = [...new Set(allStudentsList.map((std) => std.kelas))].filter(Boolean).sort();
+    const classes = [...new Set(allStudentsList.map((std) => std.kelas))].filter(Boolean).sort((a, b) => a.localeCompare(b, "id"));
     fill("kelas", classes, "Semua Kelas");
 
     const { data: cfgData } = await supabaseClient
@@ -285,7 +301,10 @@ async function simpanPengaturan() {
       { npsn, kunci: "TEMPAT_TTD", nilai: tempatTtd }
     ];
 
-    await supabaseClient.from("pengaturan").upsert(settingsArray, { onConflict: "npsn,kunci" });
+    const { error: cfgErr } = await supabaseClient
+      .from("pengaturan")
+      .upsert(settingsArray, { onConflict: "npsn,kunci" });
+    if (cfgErr) throw cfgErr;
 
     localStorage.setItem("SCHOOL_NAME", schoolName);
     localStorage.setItem("PRINCIPAL_NAME", principalName);
@@ -338,7 +357,7 @@ async function buatLaporan() {
 
   try {
     let startDate = "", endDate = "", periodeLabel = "";
-    const yearVal = el("tahun").value || "2026";
+    const yearVal = el("tahun").value || String(new Date().getFullYear());
 
     if (jenis === "HARIAN") {
       startDate = el("tanggal").value;
