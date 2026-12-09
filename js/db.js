@@ -1,3 +1,12 @@
+function isCorruptedStudentRecord(s) {
+  if (!s) return true;
+  const nama = String(s.nama || s.nama_lengkap || "").trim();
+  const idSiswa = String(s.id_siswa || "").trim();
+  if (!nama || !idSiswa) return true;
+  if (nama.includes("\uFFFD") || idSiswa.includes("\uFFFD")) return true;
+  return false;
+}
+
 function initDatabase() {
   return new Promise((resolve) => {
     const req = indexedDB.open("AbsensiQR_DB", 3);
@@ -27,6 +36,7 @@ function saveStudentsBatchToDB(studentList, npsnVal, schoolIdVal) {
     const tx = db.transaction("students", "readwrite");
     const store = tx.objectStore("students");
     (studentList || []).forEach((s) => {
+      if (isCorruptedStudentRecord(s)) return;
       store.put({
         ...s,
         npsn: s.npsn || cleanNpsn,
@@ -35,6 +45,30 @@ function saveStudentsBatchToDB(studentList, npsnVal, schoolIdVal) {
     });
     tx.oncomplete = () => resolve(true);
     tx.onerror = (e) => reject(e.target.error || new Error("Gagal menyimpan data siswa ke IndexedDB."));
+  });
+}
+
+function replaceStudentsBatchInDB(studentList, npsnVal, schoolIdVal) {
+  return new Promise((resolve, reject) => {
+    if (!db) return reject(new Error("Database lokal belum siap."));
+    const cleanNpsn = String(npsnVal || ACTIVE_NPSN || localStorage.getItem("SCHOOL_NPSN") || "").trim();
+    const cleanSchoolId = schoolIdVal || ACTIVE_SCHOOL_ID || localStorage.getItem("SCHOOL_ID") || null;
+
+    const tx = db.transaction("students", "readwrite");
+    const store = tx.objectStore("students");
+    store.clear();
+
+    (studentList || []).forEach((s) => {
+      if (isCorruptedStudentRecord(s)) return;
+      store.put({
+        ...s,
+        npsn: s.npsn || cleanNpsn,
+        sekolah_id: s.sekolah_id || cleanSchoolId
+      });
+    });
+
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = (e) => reject(e.target.error || new Error("Gagal memperbarui data siswa di IndexedDB."));
   });
 }
 
