@@ -7,13 +7,39 @@ function bukaHalamanCetakQR() {
 }
 
 function getCurrentNpsn() {
-  if (ACTIVE_NPSN) return String(ACTIVE_NPSN).trim();
+  if (typeof ACTIVE_NPSN !== "undefined" && ACTIVE_NPSN) {
+    return String(ACTIVE_NPSN).trim();
+  }
   const fromStorage = (localStorage.getItem("SCHOOL_NPSN") || "").trim();
   if (fromStorage) {
-    ACTIVE_NPSN = fromStorage;
+    if (typeof ACTIVE_NPSN !== "undefined") {
+      ACTIVE_NPSN = fromStorage;
+    }
     return fromStorage;
   }
   return "";
+}
+
+function setActiveSchoolSession(npsnVal, schoolIdVal, schoolNameVal) {
+  const cleanNpsn = String(npsnVal || "").trim();
+  const cleanSchoolId = String(schoolIdVal || "").trim();
+  const cleanSchoolName = String(schoolNameVal || "").trim();
+
+  if (cleanNpsn) {
+    localStorage.setItem("SCHOOL_NPSN", cleanNpsn);
+    if (typeof ACTIVE_NPSN !== "undefined") {
+      ACTIVE_NPSN = cleanNpsn;
+    }
+  }
+  if (cleanSchoolId && cleanSchoolId.toLowerCase() !== "null" && cleanSchoolId.toLowerCase() !== "undefined") {
+    localStorage.setItem("SCHOOL_ID", cleanSchoolId);
+    if (typeof ACTIVE_SCHOOL_ID !== "undefined") {
+      ACTIVE_SCHOOL_ID = cleanSchoolId;
+    }
+  }
+  if (cleanSchoolName) {
+    localStorage.setItem("SCHOOL_NAME", cleanSchoolName);
+  }
 }
 
 function getCurrentSchoolId() {
@@ -42,6 +68,247 @@ function buildSiswaPayload(baseFields, schoolId) {
     payload.sekolah_id = schoolId;
   }
   return payload;
+}
+
+function applySchoolIdentityToUI() {
+  const npsn = getCurrentNpsn();
+  const schoolName = (localStorage.getItem("SCHOOL_NAME") || "").trim();
+  const academicYear = (localStorage.getItem("ACADEMIC_YEAR") || "2026/2027").trim();
+  const principalName = (localStorage.getItem("PRINCIPAL_NAME") || "").trim();
+  const principalNip = (localStorage.getItem("PRINCIPAL_NIP") || "").trim();
+
+  const headerEl = document.getElementById("app-header-school-name");
+  const nameInput = document.getElementById("input-school-name");
+  const yearInput = document.getElementById("input-academic-year");
+  const princInput = document.getElementById("input-principal-name");
+  const nipInput = document.getElementById("input-principal-nip");
+
+  if (headerEl) {
+    if (schoolName) {
+      headerEl.innerText = `${schoolName} (${academicYear})`;
+    } else if (npsn) {
+      headerEl.innerText = `NPSN ${npsn} (${academicYear})`;
+    } else {
+      headerEl.innerText = "Masukkan PIN Sekolah untuk Masuk";
+    }
+  }
+
+  if (nameInput) nameInput.value = schoolName;
+  if (yearInput) yearInput.value = academicYear;
+  if (princInput) princInput.value = principalName;
+  if (nipInput) nipInput.value = principalNip;
+}
+
+function ensureSchoolPinModal() {
+  let modal = document.getElementById("school-pin-login-modal");
+  if (modal) return modal;
+
+  modal = document.createElement("div");
+  modal.id = "school-pin-login-modal";
+  modal.className = "fixed inset-0 z-[90] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 hidden";
+  modal.innerHTML = `
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-100 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-key"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-extrabold text-gray-900">Masuk dengan PIN Sekolah</h3>
+          <p class="text-[11px] text-gray-500">Gunakan PIN terdaftar di portal <b>edumarket.id</b></p>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-gray-700 mb-1">PIN Akses Sekolah</label>
+        <input type="password" id="input-school-pin-code" inputmode="numeric" autocomplete="off" placeholder="Masukkan PIN Sekolah..." class="w-full px-4 py-3 bg-slate-50 border border-gray-300 rounded-2xl text-sm font-extrabold tracking-widest text-center text-gray-900 focus:outline-none focus:border-emerald-600">
+        <p id="school-pin-error-msg" class="text-[11px] font-semibold text-rose-600 mt-1.5 hidden"></p>
+      </div>
+
+      <button type="button" id="btn-submit-school-pin" onclick="submitSchoolPinLogin()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-extrabold shadow-sm flex items-center justify-center gap-2 transition">
+        <i class="fa-solid fa-right-to-bracket"></i> Verifikasi & Masuk Sekolah
+      </button>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const pinInput = modal.querySelector("#input-school-pin-code");
+  if (pinInput) {
+    pinInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitSchoolPinLogin();
+      }
+    });
+  }
+  return modal;
+}
+
+function openSchoolPinModal() {
+  const modal = ensureSchoolPinModal();
+  const errEl = modal.querySelector("#school-pin-error-msg");
+  const inputEl = modal.querySelector("#input-school-pin-code");
+  if (errEl) {
+    errEl.innerText = "";
+    errEl.classList.add("hidden");
+  }
+  if (inputEl) inputEl.value = "";
+  modal.classList.remove("hidden");
+  if (inputEl) setTimeout(() => inputEl.focus(), 80);
+}
+
+function closeSchoolPinModal() {
+  const modal = document.getElementById("school-pin-login-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+async function submitSchoolPinLogin() {
+  const modal = ensureSchoolPinModal();
+  const inputEl = modal.querySelector("#input-school-pin-code");
+  const errEl = modal.querySelector("#school-pin-error-msg");
+  const btnEl = modal.querySelector("#btn-submit-school-pin");
+
+  const pinVal = String((inputEl && inputEl.value) || "").trim();
+  if (!pinVal) {
+    if (errEl) {
+      errEl.innerText = "Silakan masukkan PIN sekolah terlebih dahulu.";
+      errEl.classList.remove("hidden");
+    }
+    return;
+  }
+
+  if (!navigator.onLine) {
+    if (errEl) {
+      errEl.innerText = "Perangkat offline. Hubungkan internet untuk verifikasi PIN pertama kali.";
+      errEl.classList.remove("hidden");
+    }
+    return;
+  }
+
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Memverifikasi PIN...`;
+  }
+  if (errEl) errEl.classList.add("hidden");
+
+  try {
+    const { data, error } = await supabaseClient.rpc("verifikasi_pin_sekolah", {
+      p_pin: pinVal,
+      p_modul: "absensi"
+    });
+
+    if (error) {
+      throw new Error(error.message || "Gagal memverifikasi PIN.");
+    }
+
+    if (!data || data.ok !== true) {
+      const msg = (data && data.message) || "PIN tidak valid atau paket sekolah tidak aktif.";
+      if (errEl) {
+        errEl.innerText = msg;
+        errEl.classList.remove("hidden");
+      }
+      return;
+    }
+
+    setActiveSchoolSession(data.npsn, data.sekolah_id, data.nama_sekolah);
+    applySchoolIdentityToUI();
+    closeSchoolPinModal();
+
+    await loadSchoolSettingsFromServer(data.npsn);
+    await autoDownloadMasterStudents();
+    await loadHariLiburFromServer();
+    alert(`Berhasil masuk sebagai ${localStorage.getItem("SCHOOL_NAME") || data.nama_sekolah}!`);
+  } catch (err) {
+    if (errEl) {
+      errEl.innerText = err && err.message ? err.message : "Terjadi kesalahan saat verifikasi PIN.";
+      errEl.classList.remove("hidden");
+    }
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> Verifikasi & Masuk Sekolah`;
+    }
+  }
+}
+
+function logoutSchoolPinSession() {
+  if (!confirm("Keluar dari sesi sekolah saat ini dan minta PIN ulang?")) return;
+  localStorage.removeItem("SCHOOL_NPSN");
+  localStorage.removeItem("SCHOOL_ID");
+  localStorage.removeItem("EDUMARKET_SCHOOL_ID");
+  localStorage.removeItem("ACTIVE_SCHOOL_ID");
+  localStorage.removeItem("SCHOOL_NAME");
+  localStorage.removeItem("ACADEMIC_YEAR");
+  localStorage.removeItem("PRINCIPAL_NAME");
+  localStorage.removeItem("PRINCIPAL_NIP");
+  localStorage.removeItem("CACHE_HARI_LIBUR");
+  if (typeof ACTIVE_NPSN !== "undefined") ACTIVE_NPSN = "";
+  if (typeof ACTIVE_SCHOOL_ID !== "undefined") ACTIVE_SCHOOL_ID = null;
+
+  applySchoolIdentityToUI();
+  openSchoolPinModal();
+}
+
+async function promptDirectSchoolLoginIfNeeded() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlPin = (urlParams.get("pin") || "").trim();
+  const urlNpsn = (urlParams.get("npsn") || "").trim();
+  const urlSchoolId = (urlParams.get("sekolah_id") || urlParams.get("school_id") || "").trim();
+
+  if (urlNpsn) {
+    setActiveSchoolSession(urlNpsn, urlSchoolId, "");
+    applySchoolIdentityToUI();
+    if (navigator.onLine) {
+      await loadSchoolSettingsFromServer(urlNpsn);
+    }
+    return true;
+  }
+
+  if (urlPin && navigator.onLine) {
+    const modal = ensureSchoolPinModal();
+    const inputEl = modal.querySelector("#input-school-pin-code");
+    if (inputEl) inputEl.value = urlPin;
+    await submitSchoolPinLogin();
+    if (getCurrentNpsn()) return true;
+  }
+
+  const existingNpsn = getCurrentNpsn();
+  if (existingNpsn) {
+    applySchoolIdentityToUI();
+    return true;
+  }
+
+  applySchoolIdentityToUI();
+  openSchoolPinModal();
+  return false;
+}
+
+async function loadSchoolSettingsFromServer(targetNpsn) {
+  const npsn = String(targetNpsn || getCurrentNpsn() || "").trim();
+  if (!navigator.onLine || !npsn || typeof supabaseClient === "undefined" || !supabaseClient) return;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("pengaturan")
+      .select("kunci, nilai, sekolah_id")
+      .eq("npsn", npsn);
+
+    if (!error && Array.isArray(data) && data.length > 0) {
+      data.forEach((row) => {
+        const key = String(row.kunci || "").trim();
+        const val = String(row.nilai || "").trim();
+        if (row.sekolah_id && !getCurrentSchoolId()) {
+          setActiveSchoolSession(npsn, row.sekolah_id, "");
+        }
+        if (key === "SCHOOL_NAME" && val) localStorage.setItem("SCHOOL_NAME", val);
+        if (key === "ACADEMIC_YEAR") localStorage.setItem("ACADEMIC_YEAR", val || "2026/2027");
+        if (key === "PRINCIPAL_NAME") localStorage.setItem("PRINCIPAL_NAME", val);
+        if (key === "PRINCIPAL_NIP") localStorage.setItem("PRINCIPAL_NIP", val);
+      });
+      applySchoolIdentityToUI();
+    }
+  } catch (e) {
+    // Gunakan data lokal jika gagal mengambil dari server
+  }
 }
 
 function extractSequenceNumberInfo(studentList) {
@@ -199,6 +466,7 @@ function renderMenuModalGrid() {
     { label: "Pindah/Naik Kelas", icon: "fa-graduation-cap", color: "purple", action: "toggleView('promotion')", adminOnly: true },
     { label: "Laporan Rekap", icon: "fa-file-invoice", color: "blue", action: "bukaHalamanLaporan()", adminOnly: true },
     { label: "Cetak QR Code", icon: "fa-print", color: "indigo", action: "bukaHalamanCetakQR()", adminOnly: true },
+    { label: "Ganti PIN Sekolah", icon: "fa-key", color: "amber", action: "openSchoolPinModal()", adminOnly: false },
     { label: "Tentang Aplikasi", icon: "fa-circle-info", color: "teal", action: "toggleView('about')", adminOnly: false },
     { label: "Pengaturan", icon: "fa-gear", color: "purple", action: "toggleView('settings')", adminOnly: true }
   ];
@@ -428,7 +696,7 @@ async function processBatchUploadSiswa() {
 
   const npsn = getCurrentNpsn();
   const schoolId = getCurrentSchoolId();
-  if (!npsn) return alert("NPSN sekolah aktif belum ditemukan. Buka dari Portal Sekolah atau lengkapi NPSN.");
+  if (!npsn) return alert("NPSN sekolah aktif belum ditemukan. Masukkan PIN Sekolah terlebih dahulu.");
 
   const btn = document.getElementById("btn-process-upload-batch");
   btn.disabled = true;
@@ -815,7 +1083,11 @@ function toggleView(viewName) {
     renderHariLiburView();
     loadHariLiburFromServer();
   }
-  if (viewName === "settings") renderDaysConfigForm();
+  if (viewName === "settings") {
+    applySchoolIdentityToUI();
+    renderDaysConfigForm();
+    loadSchoolSettingsFromServer();
+  }
   if (viewName === "about") updateAboutStorageMetrics();
   if (viewName === "scanner") refreshRealtimeSessionUI();
   if (viewName === "edit-students") renderEditStudentsList();
@@ -1136,31 +1408,49 @@ async function saveHariLiburNew() {
 }
 
 async function saveSchoolSettings() {
-  const schoolName = document.getElementById("input-school-name").value.trim();
-  const academicYear = document.getElementById("input-academic-year").value.trim();
-  const principalName = document.getElementById("input-principal-name").value.trim();
-  const principalNip = document.getElementById("input-principal-nip").value.trim();
+  const schoolName = (document.getElementById("input-school-name")?.value || "").trim();
+  const academicYear = (document.getElementById("input-academic-year")?.value || "2026/2027").trim() || "2026/2027";
+  const principalName = (document.getElementById("input-principal-name")?.value || "").trim();
+  const principalNip = (document.getElementById("input-principal-nip")?.value || "").trim();
   const npsn = getCurrentNpsn();
   const schoolId = getCurrentSchoolId();
+
+  if (!npsn) {
+    openSchoolPinModal();
+    return alert("Silakan verifikasi PIN sekolah terlebih dahulu!");
+  }
+
   if (!schoolName) return alert("Nama sekolah wajib diisi!");
 
   localStorage.setItem("SCHOOL_NAME", schoolName);
   localStorage.setItem("ACADEMIC_YEAR", academicYear);
   localStorage.setItem("PRINCIPAL_NAME", principalName);
   localStorage.setItem("PRINCIPAL_NIP", principalNip);
-  const headerEl = document.getElementById("app-header-school-name");
-  if (headerEl) headerEl.innerText = `${schoolName} (${academicYear})`;
+  applySchoolIdentityToUI();
 
   if (navigator.onLine && npsn) {
-    const schoolSettingsArray = [
-      buildSiswaPayload({ npsn, kunci: "SCHOOL_NAME", nilai: schoolName }, schoolId),
-      buildSiswaPayload({ npsn, kunci: "ACADEMIC_YEAR", nilai: academicYear }, schoolId),
-      buildSiswaPayload({ npsn, kunci: "PRINCIPAL_NAME", nilai: principalName }, schoolId),
-      buildSiswaPayload({ npsn, kunci: "PRINCIPAL_NIP", nilai: principalNip }, schoolId)
-    ];
-    await supabaseClient.from("pengaturan").upsert(schoolSettingsArray);
+    try {
+      const schoolSettingsArray = [
+        buildSiswaPayload({ npsn, kunci: "SCHOOL_NAME", nilai: schoolName }, schoolId),
+        buildSiswaPayload({ npsn, kunci: "ACADEMIC_YEAR", nilai: academicYear }, schoolId),
+        buildSiswaPayload({ npsn, kunci: "PRINCIPAL_NAME", nilai: principalName }, schoolId),
+        buildSiswaPayload({ npsn, kunci: "PRINCIPAL_NIP", nilai: principalNip }, schoolId)
+      ];
+      const { error } = await supabaseClient
+        .from("pengaturan")
+        .upsert(schoolSettingsArray, { onConflict: "npsn,kunci" });
+
+      if (!error) {
+        alert("Identitas sekolah berhasil disimpan ke Server!");
+      } else {
+        alert("Tersimpan lokal, gagal update Server: " + error.message);
+      }
+    } catch (e) {
+      alert("Identitas sekolah tersimpan lokal di HP.");
+    }
+  } else {
+    alert("Identitas sekolah tersimpan di HP!");
   }
-  alert("Identitas sekolah tersimpan!");
 }
 
 async function executeMassPromotion() {
@@ -1334,6 +1624,7 @@ window.addEventListener("online", () => {
   syncQueueToGAS();
   autoDownloadMasterStudents();
   loadHariLiburFromServer();
+  loadSchoolSettingsFromServer();
 });
 
 window.onload = async () => {
@@ -1341,16 +1632,7 @@ window.onload = async () => {
   if (storedRole) currentUserRole = storedRole;
   updateRoleUI();
 
-  const localSchoolName = localStorage.getItem("SCHOOL_NAME");
-  const localAcadYear = localStorage.getItem("ACADEMIC_YEAR") || "2026/2027";
-  if (localSchoolName) {
-    const headerEl = document.getElementById("app-header-school-name");
-    const nameInput = document.getElementById("input-school-name");
-    const yearInput = document.getElementById("input-academic-year");
-    if (headerEl) headerEl.innerText = `${localSchoolName} (${localAcadYear})`;
-    if (nameInput) nameInput.value = localSchoolName;
-    if (yearInput) yearInput.value = localAcadYear;
-  }
+  applySchoolIdentityToUI();
 
   const d = new Date();
   const year = d.getFullYear();
@@ -1368,10 +1650,13 @@ window.onload = async () => {
   populateClassDropdowns();
   renderDaysConfigForm();
 
-  if (navigator.onLine) {
+  const hasSchoolSession = await promptDirectSchoolLoginIfNeeded();
+
+  if (navigator.onLine && hasSchoolSession) {
+    await loadSchoolSettingsFromServer();
     autoDownloadMasterStudents(todayRealStr);
     loadHariLiburFromServer();
-  } else {
+  } else if (!navigator.onLine) {
     loadLocalHistoryToMemory();
   }
 
