@@ -26,6 +26,12 @@ function getCurrentSchoolId() {
   return null;
 }
 
+function buildUniqueQrCode(npsn, idSiswa) {
+  const cleanNpsn = String(npsn || "").trim();
+  const cleanId = String(idSiswa || "").trim();
+  return cleanNpsn ? `${cleanNpsn}-${cleanId}` : cleanId;
+}
+
 function renderMenuModalGrid() {
   const grid = document.getElementById("menu-grid-box");
   if (!grid) return;
@@ -183,6 +189,8 @@ async function previewCSVFile() {
   const previewContainer = document.getElementById("csv-preview-container");
   const previewCount = document.getElementById("csv-preview-count");
   const previewBox = document.getElementById("csv-preview-table-box");
+  const fileName = String(file.name || "").toLowerCase();
+  const isExcel = fileName.endsWith(".xlsx") || fileName.endsWith(".xls") || fileName.endsWith(".ods");
 
   try {
     parsedBatchStudents = [];
@@ -205,7 +213,7 @@ async function previewCSVFile() {
       });
     }
 
-    if (parsedBatchStudents.length === 0) {
+    if (parsedBatchStudents.length === 0 && !isExcel) {
       const text = await file.text();
       const lines = text.split(/\r\n|\n/);
       for (let i = 1; i < lines.length; i++) {
@@ -278,20 +286,28 @@ async function processBatchUploadSiswa() {
 
     if (navigator.onLine) {
       try {
-        const mappedForSupabase = parsedBatchStudents.map((s) => ({
-          npsn: npsn,
-          sekolah_id: schoolId,
-          id_siswa: s.id_siswa,
-          nisn: s.nisn,
-          nama_lengkap: s.nama,
-          nama: s.nama,
-          kelas: s.kelas,
-          ttl: s.ttl,
-          status: s.active ? "Aktif" : "Non-Aktif",
-          qr_code_key: s.id_siswa
-        }));
+        const mappedForSupabase = parsedBatchStudents.map((s, idx) => {
+          const baseId = String(s.id_siswa || s.nisn || `DPD-${idx + 1}`).trim();
+          const uniqueQr = buildUniqueQrCode(npsn, baseId);
+          return {
+            npsn: npsn,
+            sekolah_id: schoolId,
+            id_siswa: baseId,
+            nisn: s.nisn,
+            nama_lengkap: s.nama,
+            nama: s.nama,
+            kelas: s.kelas,
+            ttl: s.ttl,
+            status: s.active ? "Aktif" : "Non-Aktif",
+            kode_qr: uniqueQr,
+            qr_code_key: uniqueQr
+          };
+        });
 
-        const { error } = await supabaseClient.from("siswa").upsert(mappedForSupabase);
+        const { error } = await supabaseClient
+          .from("siswa")
+          .upsert(mappedForSupabase, { onConflict: "npsn,id_siswa" });
+
         if (!error) {
           alert("Data siswa kolektif berhasil disimpan ke Server!");
         } else {
@@ -726,20 +742,25 @@ async function saveEditStudentDetails() {
 
       if (navigator.onLine && npsn) {
         try {
+          const uniqueQr = buildUniqueQrCode(npsn, std.id_siswa);
           const { error } = await supabaseClient
             .from("siswa")
-            .upsert({
-              npsn: npsn,
-              sekolah_id: schoolId,
-              id_siswa: std.id_siswa,
-              nama_lengkap: std.nama,
-              nama: std.nama,
-              nisn: std.nisn,
-              kelas: std.kelas,
-              ttl: std.ttl,
-              status: std.active ? "Aktif" : "Non-Aktif",
-              qr_code_key: std.id_siswa
-            });
+            .upsert(
+              {
+                npsn: npsn,
+                sekolah_id: schoolId,
+                id_siswa: std.id_siswa,
+                nama_lengkap: std.nama,
+                nama: std.nama,
+                nisn: std.nisn,
+                kelas: std.kelas,
+                ttl: std.ttl,
+                status: std.active ? "Aktif" : "Non-Aktif",
+                kode_qr: uniqueQr,
+                qr_code_key: uniqueQr
+              },
+              { onConflict: "npsn,id_siswa" }
+            );
 
           if (!error) {
             alert("Perubahan data siswa berhasil disimpan ke Server!");
@@ -849,7 +870,7 @@ async function executeMassPromotion() {
       nama_lengkap: s.nama,
       nama: s.nama
     }));
-    await supabaseClient.from("siswa").upsert(updatesData);
+    await supabaseClient.from("siswa").upsert(updatesData, { onConflict: "npsn,id_siswa" });
     autoDownloadMasterStudents();
   }
 }
@@ -925,6 +946,7 @@ async function saveNewStudentToDB() {
   };
 
   if (navigator.onLine && npsn) {
+    const uniqueQr = buildUniqueQrCode(npsn, idSiswa);
     const newStudentSupabase = {
       npsn: npsn,
       sekolah_id: schoolId,
@@ -935,9 +957,10 @@ async function saveNewStudentToDB() {
       kelas: kelas,
       ttl: ttl || "-",
       status: "Aktif",
-      qr_code_key: idSiswa
+      kode_qr: uniqueQr,
+      qr_code_key: uniqueQr
     };
-    await supabaseClient.from("siswa").insert([newStudentSupabase]);
+    await supabaseClient.from("siswa").upsert([newStudentSupabase], { onConflict: "npsn,id_siswa" });
   }
 }
 
