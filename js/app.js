@@ -17,13 +17,31 @@ function getCurrentNpsn() {
 }
 
 function getCurrentSchoolId() {
-  if (ACTIVE_SCHOOL_ID) return String(ACTIVE_SCHOOL_ID).trim();
-  const fromStorage = (localStorage.getItem("SCHOOL_ID") || "").trim();
-  if (fromStorage) {
-    ACTIVE_SCHOOL_ID = fromStorage;
-    return fromStorage;
+  const candidates = [
+    typeof ACTIVE_SCHOOL_ID !== "undefined" ? ACTIVE_SCHOOL_ID : "",
+    localStorage.getItem("SCHOOL_ID"),
+    localStorage.getItem("EDUMARKET_SCHOOL_ID"),
+    localStorage.getItem("ACTIVE_SCHOOL_ID")
+  ];
+
+  for (let i = 0; i < candidates.length; i++) {
+    const val = String(candidates[i] || "").trim();
+    if (val && val.toLowerCase() !== "null" && val.toLowerCase() !== "undefined") {
+      if (typeof ACTIVE_SCHOOL_ID !== "undefined") {
+        ACTIVE_SCHOOL_ID = val;
+      }
+      return val;
+    }
   }
   return null;
+}
+
+function buildSiswaPayload(baseFields, schoolId) {
+  const payload = { ...baseFields };
+  if (schoolId) {
+    payload.sekolah_id = schoolId;
+  }
+  return payload;
 }
 
 function buildUniqueQrCode(npsn, idSiswa) {
@@ -307,7 +325,11 @@ async function processBatchUploadSiswa() {
       const tx = db.transaction("students", "readwrite");
       const store = tx.objectStore("students");
       store.clear();
-      normalizedBatch.forEach((s) => store.put({ ...s, npsn, sekolah_id: schoolId }));
+      normalizedBatch.forEach((s) => {
+        const localObj = { ...s, npsn };
+        if (schoolId) localObj.sekolah_id = schoolId;
+        store.put(localObj);
+      });
       await new Promise((resolve) => {
         tx.oncomplete = resolve;
       });
@@ -322,21 +344,23 @@ async function processBatchUploadSiswa() {
           const baseId = String(s.id_siswa).trim();
           const uniqueQr = buildUniqueQrCode(npsn, baseId);
           const nisNipd = resolveNisNipd(s);
-          return {
-            npsn: npsn,
-            sekolah_id: schoolId,
-            id_siswa: baseId,
-            nis: nisNipd,
-            nipd: nisNipd,
-            nisn: s.nisn,
-            nama_lengkap: s.nama,
-            nama: s.nama,
-            kelas: s.kelas,
-            ttl: s.ttl,
-            status: s.active ? "Aktif" : "Non-Aktif",
-            kode_qr: uniqueQr,
-            qr_code_key: uniqueQr
-          };
+          return buildSiswaPayload(
+            {
+              npsn: npsn,
+              id_siswa: baseId,
+              nis: nisNipd,
+              nipd: nisNipd === "-" ? null : nisNipd,
+              nisn: s.nisn,
+              nama_lengkap: s.nama,
+              nama: s.nama,
+              kelas: s.kelas,
+              ttl: s.ttl,
+              status: s.active ? "Aktif" : "Non-Aktif",
+              kode_qr: uniqueQr,
+              qr_code_key: uniqueQr
+            },
+            schoolId
+          );
         });
 
         const { error } = await supabaseClient
@@ -504,12 +528,16 @@ async function saveDaysTimeSettings() {
 
   if (navigator.onLine && npsn) {
     try {
-      const settingsArray = Object.keys(timeSettingsToSave).map((k) => ({
-        npsn: npsn,
-        sekolah_id: schoolId,
-        kunci_waktu: k,
-        nilai: timeSettingsToSave[k]
-      }));
+      const settingsArray = Object.keys(timeSettingsToSave).map((k) =>
+        buildSiswaPayload(
+          {
+            npsn: npsn,
+            kunci_waktu: k,
+            nilai: timeSettingsToSave[k]
+          },
+          schoolId
+        )
+      );
       await supabaseClient.from("pengaturan_waktu").upsert(settingsArray);
       alert("Pengaturan jam tersimpan di Server!");
     } catch (e) {
@@ -778,6 +806,7 @@ async function saveEditStudentDetails() {
     std.ttl = ttl;
     std.active = isActive;
     if (npsn) std.npsn = npsn;
+    if (schoolId) std.sekolah_id = schoolId;
 
     btnSave.disabled = true;
     btnSave.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan Perubahan...`;
@@ -793,26 +822,27 @@ async function saveEditStudentDetails() {
       if (navigator.onLine && npsn) {
         try {
           const uniqueQr = buildUniqueQrCode(npsn, std.id_siswa);
+          const payload = buildSiswaPayload(
+            {
+              npsn: npsn,
+              id_siswa: std.id_siswa,
+              nis: cleanNipd,
+              nipd: cleanNipd === "-" ? null : cleanNipd,
+              nama_lengkap: std.nama,
+              nama: std.nama,
+              nisn: std.nisn,
+              kelas: std.kelas,
+              ttl: std.ttl,
+              status: std.active ? "Aktif" : "Non-Aktif",
+              kode_qr: uniqueQr,
+              qr_code_key: uniqueQr
+            },
+            schoolId
+          );
+
           const { error } = await supabaseClient
             .from("siswa")
-            .upsert(
-              {
-                npsn: npsn,
-                sekolah_id: schoolId,
-                id_siswa: std.id_siswa,
-                nis: cleanNipd,
-                nipd: cleanNipd === "-" ? null : cleanNipd,
-                nama_lengkap: std.nama,
-                nama: std.nama,
-                nisn: std.nisn,
-                kelas: std.kelas,
-                ttl: std.ttl,
-                status: std.active ? "Aktif" : "Non-Aktif",
-                kode_qr: uniqueQr,
-                qr_code_key: uniqueQr
-              },
-              { onConflict: "npsn,id_siswa" }
-            );
+            .upsert(payload, { onConflict: "npsn,id_siswa" });
 
           if (!error) {
             alert("Perubahan data siswa berhasil disimpan ke Server!");
@@ -851,7 +881,7 @@ async function saveHariLiburNew() {
   if (!tgl || !ket) return alert("Tanggal & Keterangan wajib diisi!");
 
   const cleanTgl = formatCleanDateLocal(tgl);
-  const newItem = { npsn, sekolah_id: schoolId, tanggal: cleanTgl, keterangan_libur: ket };
+  const newItem = buildSiswaPayload({ npsn, tanggal: cleanTgl, keterangan_libur: ket }, schoolId);
   fetchedHariLiburList.push(newItem);
   localStorage.setItem("CACHE_HARI_LIBUR", JSON.stringify(fetchedHariLiburList));
   renderHariLiburView();
@@ -879,10 +909,10 @@ async function saveSchoolSettings() {
 
   if (navigator.onLine && npsn) {
     const schoolSettingsArray = [
-      { npsn, sekolah_id: schoolId, kunci: "SCHOOL_NAME", nilai: schoolName },
-      { npsn, sekolah_id: schoolId, kunci: "ACADEMIC_YEAR", nilai: academicYear },
-      { npsn, sekolah_id: schoolId, kunci: "PRINCIPAL_NAME", nilai: principalName },
-      { npsn, sekolah_id: schoolId, kunci: "PRINCIPAL_NIP", nilai: principalNip }
+      buildSiswaPayload({ npsn, kunci: "SCHOOL_NAME", nilai: schoolName }, schoolId),
+      buildSiswaPayload({ npsn, kunci: "ACADEMIC_YEAR", nilai: academicYear }, schoolId),
+      buildSiswaPayload({ npsn, kunci: "PRINCIPAL_NAME", nilai: principalName }, schoolId),
+      buildSiswaPayload({ npsn, kunci: "PRINCIPAL_NIP", nilai: principalNip }, schoolId)
     ];
     await supabaseClient.from("pengaturan").upsert(schoolSettingsArray);
   }
@@ -914,14 +944,18 @@ async function executeMassPromotion() {
   };
 
   if (navigator.onLine && npsn) {
-    const updatesData = targetStudents.map((s) => ({
-      npsn: npsn,
-      sekolah_id: schoolId,
-      id_siswa: s.id_siswa,
-      kelas: toCls,
-      nama_lengkap: s.nama,
-      nama: s.nama
-    }));
+    const updatesData = targetStudents.map((s) =>
+      buildSiswaPayload(
+        {
+          npsn: npsn,
+          id_siswa: s.id_siswa,
+          kelas: toCls,
+          nama_lengkap: s.nama,
+          nama: s.nama
+        },
+        schoolId
+      )
+    );
     await supabaseClient.from("siswa").upsert(updatesData, { onConflict: "npsn,id_siswa" });
     autoDownloadMasterStudents();
   }
@@ -982,7 +1016,6 @@ async function saveNewStudentToDB() {
   const cleanNipd = nisNipd || "-";
   const newStudentLocal = {
     npsn,
-    sekolah_id: schoolId,
     id_siswa: idSiswa,
     nis: cleanNipd,
     nipd: cleanNipd === "-" ? "" : cleanNipd,
@@ -992,6 +1025,8 @@ async function saveNewStudentToDB() {
     ttl: ttl || "-",
     active: true
   };
+  if (schoolId) newStudentLocal.sekolah_id = schoolId;
+
   const tx = db.transaction("students", "readwrite");
   tx.objectStore("students").put(newStudentLocal);
   tx.oncomplete = async () => {
@@ -1002,21 +1037,23 @@ async function saveNewStudentToDB() {
 
   if (navigator.onLine && npsn) {
     const uniqueQr = buildUniqueQrCode(npsn, idSiswa);
-    const newStudentSupabase = {
-      npsn: npsn,
-      sekolah_id: schoolId,
-      id_siswa: idSiswa,
-      nis: cleanNipd,
-      nipd: cleanNipd === "-" ? null : cleanNipd,
-      nisn: cleanNipd,
-      nama_lengkap: nama,
-      nama: nama,
-      kelas: kelas,
-      ttl: ttl || "-",
-      status: "Aktif",
-      kode_qr: uniqueQr,
-      qr_code_key: uniqueQr
-    };
+    const newStudentSupabase = buildSiswaPayload(
+      {
+        npsn: npsn,
+        id_siswa: idSiswa,
+        nis: cleanNipd,
+        nipd: cleanNipd === "-" ? null : cleanNipd,
+        nisn: cleanNipd,
+        nama_lengkap: nama,
+        nama: nama,
+        kelas: kelas,
+        ttl: ttl || "-",
+        status: "Aktif",
+        kode_qr: uniqueQr,
+        qr_code_key: uniqueQr
+      },
+      schoolId
+    );
     await supabaseClient.from("siswa").upsert([newStudentSupabase], { onConflict: "npsn,id_siswa" });
   }
 }
