@@ -1494,22 +1494,93 @@ async function saveEditStudentDetails() {
   }
 }
 
+function parseLocalDateOnly(dateStr) {
+  const clean = formatCleanDateLocal(dateStr);
+  if (!clean || !/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+  const [y, m, d] = clean.split("-").map(Number);
+  return new Date(y, m - 1, d, 0, 0, 0, 0);
+}
+
+function formatDateYMD(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatDateID(dateStr) {
+  const clean = formatCleanDateLocal(dateStr);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean;
+  const [y, m, d] = clean.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function expandHolidayDateRange(startStr, endStr) {
+  const startDate = parseLocalDateOnly(startStr);
+  if (!startDate) return [];
+
+  const endDate = endStr ? parseLocalDateOnly(endStr) : new Date(startDate.getTime());
+  if (!endDate) return [formatDateYMD(startDate)];
+
+  if (endDate < startDate) {
+    return { error: "Tanggal Selesai tidak boleh lebih awal dari Tanggal Mulai." };
+  }
+
+  const dates = [];
+  const cursor = new Date(startDate.getTime());
+  let guard = 0;
+  while (cursor <= endDate && guard < 180) {
+    dates.push(formatDateYMD(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+    guard += 1;
+  }
+  return dates;
+}
+
+function ensureHolidayRangeFormUI() {
+  const startInput = document.getElementById("input-libur-tanggal");
+  if (!startInput) return;
+
+  if (!document.getElementById("input-libur-tanggal-selesai")) {
+    const startLabel = startInput.previousElementSibling;
+    if (startLabel && startLabel.tagName === "LABEL") {
+      startLabel.textContent = "Tanggal Mulai Libur";
+    }
+
+    const endWrapper = document.createElement("div");
+    endWrapper.id = "wrap-libur-tanggal-selesai";
+    endWrapper.className = "mt-3";
+    endWrapper.innerHTML = `
+      <label for="input-libur-tanggal-selesai" class="block text-xs font-bold text-gray-700 mb-1">
+        Tanggal Selesai Libur <span class="text-[10px] font-normal text-gray-500">(kosongkan jika 1 hari)</span>
+      </label>
+      <input type="date" id="input-libur-tanggal-selesai" class="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:border-blue-600">
+    `;
+    startInput.insertAdjacentElement("afterend", endWrapper);
+  }
+}
+
 async function loadHariLiburFromServer() {
+  ensureHolidayRangeFormUI();
   const npsn = getCurrentNpsn();
-  if (!navigator.onLine || !npsn || typeof supabaseClient === "undefined" || !supabaseClient) return;
+  const schoolId = getCurrentSchoolId();
+  if (!navigator.onLine || typeof supabaseClient === "undefined" || !supabaseClient) return;
+  if (!npsn && !schoolId) return;
 
   try {
-    const { data, error } = await supabaseClient
+    let query = supabaseClient
       .from("hari_libur")
       .select("id, npsn, sekolah_id, tanggal, keterangan_libur")
-      .eq("npsn", npsn)
       .order("tanggal", { ascending: true });
+
+    query = npsn ? query.eq("npsn", npsn) : query.eq("sekolah_id", schoolId);
+    const { data, error } = await query;
 
     if (!error && Array.isArray(data)) {
       fetchedHariLiburList = data.map((row) => ({
         id: row.id,
-        npsn: row.npsn,
-        sekolah_id: row.sekolah_id,
+        npsn: row.npsn || npsn || "",
+        sekolah_id: row.sekolah_id || schoolId || null,
         tanggal: formatCleanDateLocal(row.tanggal),
         keterangan_libur: row.keterangan_libur || ""
       }));
@@ -1523,29 +1594,33 @@ async function loadHariLiburFromServer() {
 
 async function deleteHariLiburItem(indexOrTanggal) {
   const npsn = getCurrentNpsn();
+  const schoolId = getCurrentSchoolId();
   let targetItem = null;
+
   if (typeof indexOrTanggal === "number") {
     targetItem = fetchedHariLiburList[indexOrTanggal];
   } else {
-    targetItem = fetchedHariLiburList.find((it) => formatCleanDateLocal(it.tanggal || it.TANGGAL) === formatCleanDateLocal(indexOrTanggal));
+    targetItem = fetchedHariLiburList.find(
+      (it) => formatCleanDateLocal(it.tanggal || it.TANGGAL) === formatCleanDateLocal(indexOrTanggal)
+    );
   }
   if (!targetItem) return;
 
   const tglClean = formatCleanDateLocal(targetItem.tanggal || targetItem.TANGGAL);
   const ketText = targetItem.keterangan_libur || targetItem.keterangan || targetItem.KETERANGAN_LIBUR || "-";
-  if (!confirm(`Hapus hari libur ${tglClean} (${ketText})?`)) return;
+  if (!confirm(`Hapus hari libur ${formatDateID(tglClean)} (${ketText})?`)) return;
 
-  fetchedHariLiburList = fetchedHariLiburList.filter((it) => formatCleanDateLocal(it.tanggal || it.TANGGAL) !== tglClean);
+  fetchedHariLiburList = fetchedHariLiburList.filter(
+    (it) => formatCleanDateLocal(it.tanggal || it.TANGGAL) !== tglClean
+  );
   localStorage.setItem("CACHE_HARI_LIBUR", JSON.stringify(fetchedHariLiburList));
   renderHariLiburView();
 
-  if (navigator.onLine && npsn && typeof supabaseClient !== "undefined" && supabaseClient) {
+  if (navigator.onLine && (npsn || schoolId) && typeof supabaseClient !== "undefined" && supabaseClient) {
     try {
-      const { error } = await supabaseClient
-        .from("hari_libur")
-        .delete()
-        .eq("npsn", npsn)
-        .eq("tanggal", tglClean);
+      let delQuery = supabaseClient.from("hari_libur").delete().eq("tanggal", tglClean);
+      delQuery = npsn ? delQuery.eq("npsn", npsn) : delQuery.eq("sekolah_id", schoolId);
+      const { error } = await delQuery;
 
       if (error) {
         alert("Dihapus lokal, gagal hapus di Server: " + error.message);
@@ -1557,6 +1632,7 @@ async function deleteHariLiburItem(indexOrTanggal) {
 }
 
 function renderHariLiburView() {
+  ensureHolidayRangeFormUI();
   const container = document.getElementById("hari-libur-list-container");
   if (!container) return;
 
@@ -1571,8 +1647,8 @@ function renderHariLiburView() {
     return `
       <div class="bg-white p-3 rounded-xl border border-gray-200 flex items-center justify-between text-xs gap-2">
         <div>
-          <span class="font-bold text-blue-900 block">${tgl}</span>
-          <span class="text-gray-700">${ket}</span>
+          <span class="font-bold text-blue-900 block">${formatDateID(tgl)} <span class="text-[10px] font-normal text-gray-400">(${tgl})</span></span>
+          <span class="text-gray-700">${escapeHtmlAttr(ket)}</span>
         </div>
         <button onclick="deleteHariLiburItem(${idx})" class="px-2.5 py-1 bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-[10px] font-bold hover:bg-rose-100">
           <i class="fa-solid fa-trash"></i> Hapus
@@ -1583,33 +1659,62 @@ function renderHariLiburView() {
 }
 
 async function saveHariLiburNew() {
-  const tglEl = document.getElementById("input-libur-tanggal");
+  ensureHolidayRangeFormUI();
+
+  const tglMulaiEl = document.getElementById("input-libur-tanggal");
+  const tglSelesaiEl = document.getElementById("input-libur-tanggal-selesai");
   const ketEl = document.getElementById("input-libur-ket");
-  const tgl = tglEl ? tglEl.value : "";
+
+  const tglMulai = tglMulaiEl ? tglMulaiEl.value : "";
+  const tglSelesai = tglSelesaiEl ? tglSelesaiEl.value : "";
   const ket = ketEl ? ketEl.value.trim() : "";
   const npsn = getCurrentNpsn();
   const schoolId = getCurrentSchoolId();
 
-  if (!tgl || !ket) return alert("Tanggal & Keterangan wajib diisi!");
-
-  const cleanTgl = formatCleanDateLocal(tgl);
-  const newItem = buildSiswaPayload(
-    {
-      npsn: npsn || "",
-      tanggal: cleanTgl,
-      keterangan_libur: ket
-    },
-    schoolId
-  );
-
-  const existingIdx = fetchedHariLiburList.findIndex(
-    (it) => formatCleanDateLocal(it.tanggal || it.TANGGAL) === cleanTgl
-  );
-  if (existingIdx >= 0) {
-    fetchedHariLiburList[existingIdx] = newItem;
-  } else {
-    fetchedHariLiburList.push(newItem);
+  if (!tglMulai || !ket) {
+    return alert("Tanggal Mulai Libur & Keterangan wajib diisi!");
   }
+
+  if (!npsn || !isSchoolPinVerifiedForSession()) {
+    openSchoolPinModal();
+    return alert("Konfirmasi PIN sekolah terlebih dahulu agar data tersimpan ke server!");
+  }
+
+  const expanded = expandHolidayDateRange(tglMulai, tglSelesai);
+  if (expanded && expanded.error) {
+    return alert(expanded.error);
+  }
+  if (!Array.isArray(expanded) || expanded.length === 0) {
+    return alert("Format tanggal libur tidak valid.");
+  }
+
+  const labelRentang =
+    expanded.length > 1
+      ? `${ket} (${formatDateID(expanded[0])} - ${formatDateID(expanded[expanded.length - 1])})`
+      : ket;
+
+  const newItems = expanded.map((cleanTgl) =>
+    buildSiswaPayload(
+      {
+        npsn: npsn,
+        tanggal: cleanTgl,
+        keterangan_libur: labelRentang
+      },
+      schoolId
+    )
+  );
+
+  newItems.forEach((item) => {
+    const existingIdx = fetchedHariLiburList.findIndex(
+      (it) => formatCleanDateLocal(it.tanggal || it.TANGGAL) === item.tanggal
+    );
+    if (existingIdx >= 0) {
+      fetchedHariLiburList[existingIdx] = item;
+    } else {
+      fetchedHariLiburList.push(item);
+    }
+  });
+
   fetchedHariLiburList.sort((a, b) =>
     formatCleanDateLocal(a.tanggal || a.TANGGAL).localeCompare(formatCleanDateLocal(b.tanggal || b.TANGGAL))
   );
@@ -1617,26 +1722,31 @@ async function saveHariLiburNew() {
   localStorage.setItem("CACHE_HARI_LIBUR", JSON.stringify(fetchedHariLiburList));
   renderHariLiburView();
 
-  if (tglEl) tglEl.value = "";
+  if (tglMulaiEl) tglMulaiEl.value = "";
+  if (tglSelesaiEl) tglSelesaiEl.value = "";
   if (ketEl) ketEl.value = "";
 
-  if (navigator.onLine && npsn) {
+  if (navigator.onLine && typeof supabaseClient !== "undefined" && supabaseClient) {
     try {
       const { error } = await supabaseClient
         .from("hari_libur")
-        .upsert([newItem], { onConflict: "npsn,tanggal" });
+        .upsert(newItems, { onConflict: "npsn,tanggal" });
 
       if (!error) {
         await loadHariLiburFromServer();
-        alert("Hari libur berhasil disimpan ke Server!");
+        alert(
+          expanded.length > 1
+            ? `Berhasil menyimpan ${expanded.length} hari libur (${formatDateID(expanded[0])} - ${formatDateID(expanded[expanded.length - 1])}) ke Server!`
+            : "Hari libur berhasil disimpan ke Server!"
+        );
       } else {
-        alert("Tersimpan lokal, namun gagal memperbarui Server: " + error.message);
+        alert("Tersimpan lokal, gagal simpan ke Server: " + error.message);
       }
     } catch (e) {
-      alert("Hari libur tersimpan lokal di HP.");
+      alert("Tersimpan lokal, gagal terhubung ke Server: " + (e && e.message ? e.message : e));
     }
   } else {
-    alert("Hari libur tersimpan di HP secara offline.");
+    alert("Perangkat offline. Hari libur tersimpan lokal di HP.");
   }
 }
 
