@@ -19,6 +19,11 @@
     return s.replace(/\D/g, "");
   }
 
+  function isBinaryExcelFile(fileName) {
+    const lower = String(fileName || "").toLowerCase();
+    return lower.endsWith(".xlsx") || lower.endsWith(".xls") || lower.endsWith(".ods");
+  }
+
   function mapRowsToStudents(rows, options) {
     const opts = options || {};
     const npsn = cleanCellString(opts.npsn || "");
@@ -40,19 +45,23 @@
       tanggalLahir: -1
     };
 
-    for (let r = 0; r < Math.min(rows.length, 25); r++) {
-      const row = rows[r] || [];
+    const scanLimit = Math.min(rows.length, 40);
+    for (let r = 0; r < scanLimit; r++) {
+      const row = Array.isArray(rows[r]) ? rows[r] : [];
       const normRow = row.map(normalizeHeaderText);
 
-      const namaIdx = normRow.findIndex((h) => h === "nama" || h === "nama peserta didik" || h === "nama lengkap");
-      const nisnIdx = normRow.findIndex((h) => h === "nisn");
-      const nipdIdx = normRow.findIndex((h) => h === "nipd" || h === "nipd/nis");
-      const jkIdx = normRow.findIndex((h) => h === "jk" || h === "jenis kelamin" || h === "l/p");
-      const kelasIdx = normRow.findIndex((h) =>
-        h.includes("rombel saat ini") ||
-        h === "rombel" ||
-        h === "kelas" ||
-        h.includes("tingkat rombel")
+      const namaIdx = normRow.findIndex(
+        (h) => h === "nama" || h.includes("nama peserta didik") || h.includes("nama lengkap") || h === "nama siswa"
+      );
+      const nisnIdx = normRow.findIndex((h) => h === "nisn" || h.includes("nisn"));
+      const nipdIdx = normRow.findIndex((h) => h === "nipd" || h.includes("nipd") || h === "nis");
+      const jkIdx = normRow.findIndex((h) => h === "jk" || h.includes("jenis kelamin") || h === "lp");
+      const kelasIdx = normRow.findIndex(
+        (h) =>
+          h.includes("rombel saat ini") ||
+          h.includes("rombel") ||
+          h === "kelas" ||
+          h.includes("tingkat")
       );
       const hpIdx = normRow.findIndex((h) => h === "hp" || h.includes("no hp") || h.includes("telepon"));
       const tmptIdx = normRow.findIndex((h) => h.includes("tempat lahir"));
@@ -79,16 +88,18 @@
     }
 
     for (let r = headerRowIndex + 1; r < rows.length; r++) {
-      const row = rows[r] || [];
+      const row = Array.isArray(rows[r]) ? rows[r] : [];
       const nama = cleanCellString(colMap.nama >= 0 ? row[colMap.nama] : "");
       if (!nama) continue;
 
       const lowerNama = nama.toLowerCase();
       if (
+        lowerNama === "nama" ||
         lowerNama.startsWith("jumlah") ||
         lowerNama.startsWith("total") ||
         lowerNama.startsWith("rekap") ||
-        lowerNama.startsWith("keterangan")
+        lowerNama.startsWith("keterangan") ||
+        lowerNama.startsWith("catatan")
       ) {
         continue;
       }
@@ -97,7 +108,12 @@
       const nisnRaw = cleanCellString(colMap.nisn >= 0 ? row[colMap.nisn] : "");
       const nisn = cleanDigits(nisnRaw) || nisnRaw || "-";
       const jkRaw = cleanCellString(colMap.jk >= 0 ? row[colMap.jk] : "").toUpperCase();
-      const jk = jkRaw === "L" || jkRaw === "LAKI-LAKI" ? "L" : jkRaw === "P" || jkRaw === "PEREMPUAN" ? "P" : jkRaw;
+      const jk =
+        jkRaw === "L" || jkRaw === "LAKI-LAKI"
+          ? "L"
+          : jkRaw === "P" || jkRaw === "PEREMPUAN"
+          ? "P"
+          : jkRaw;
       const kelas = cleanCellString(colMap.kelas >= 0 ? row[colMap.kelas] : "") || "Umum";
       const noHp = cleanCellString(colMap.hp >= 0 ? row[colMap.hp] : "");
       const tmpt = cleanCellString(colMap.tempatLahir >= 0 ? row[colMap.tempatLahir] : "");
@@ -145,7 +161,7 @@
     }
 
     if (!global.XLSX || typeof global.XLSX.read !== "function") {
-      throw new Error("Library XLSX (SheetJS) belum termuat.");
+      throw new Error("Library XLSX (SheetJS) belum termuat. Periksa koneksi atau tag <script> XLSX di index.html.");
     }
 
     const buffer = await file.arrayBuffer();
@@ -166,6 +182,7 @@
 
   global.DapodikImporter = {
     parseDapodikFile: parseDapodikFile,
-    mapRowsToStudents: mapRowsToStudents
+    mapRowsToStudents: mapRowsToStudents,
+    isBinaryExcelFile: isBinaryExcelFile
   };
 })(window);
