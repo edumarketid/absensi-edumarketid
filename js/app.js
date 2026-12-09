@@ -811,7 +811,10 @@ function toggleView(viewName) {
   if (viewName === "monitoring" && typeof onMonitoringDateChange === "function") onMonitoringDateChange();
   if (viewName === "dashboard" && typeof renderDashboardView === "function") renderDashboardView();
   if (viewName === "tindak-lanjut" && typeof renderTindakLanjutView === "function") renderTindakLanjutView();
-  if (viewName === "hari-libur") renderHariLiburView();
+  if (viewName === "hari-libur") {
+    renderHariLiburView();
+    loadHariLiburFromServer();
+  }
   if (viewName === "settings") renderDaysConfigForm();
   if (viewName === "about") updateAboutStorageMetrics();
   if (viewName === "scanner") refreshRealtimeSessionUI();
@@ -986,31 +989,149 @@ async function saveEditStudentDetails() {
   }
 }
 
-function renderHariLiburView() {
-  const container = document.getElementById("hari-libur-list-container");
-  if (!container) return;
-  container.innerHTML = fetchedHariLiburList.map((item) => `
-    <div class="bg-white p-3 rounded-xl border border-gray-200 flex items-center justify-between text-xs">
-      <div><span class="font-bold text-blue-900 block">${item.tanggal || item.TANGGAL}</span><span>${item.keterangan_libur || item.keterangan || item.KETERANGAN_LIBUR}</span></div>
-    </div>
-  `).join("");
+async function loadHariLiburFromServer() {
+  const npsn = getCurrentNpsn();
+  if (!navigator.onLine || !npsn || typeof supabaseClient === "undefined" || !supabaseClient) return;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("hari_libur")
+      .select("id, npsn, sekolah_id, tanggal, keterangan_libur")
+      .eq("npsn", npsn)
+      .order("tanggal", { ascending: true });
+
+    if (!error && Array.isArray(data)) {
+      fetchedHariLiburList = data.map((row) => ({
+        id: row.id,
+        npsn: row.npsn,
+        sekolah_id: row.sekolah_id,
+        tanggal: formatCleanDateLocal(row.tanggal),
+        keterangan_libur: row.keterangan_libur || ""
+      }));
+      localStorage.setItem("CACHE_HARI_LIBUR", JSON.stringify(fetchedHariLiburList));
+      renderHariLiburView();
+    }
+  } catch (e) {
+    // Tetap gunakan cache lokal jika gagal memuat dari server
+  }
 }
 
-async function saveHariLiburNew() {
-  const tgl = document.getElementById("input-libur-tanggal").value;
-  const ket = document.getElementById("input-libur-ket").value.trim();
+async function deleteHariLiburItem(indexOrTanggal) {
   const npsn = getCurrentNpsn();
-  const schoolId = getCurrentSchoolId();
-  if (!tgl || !ket) return alert("Tanggal & Keterangan wajib diisi!");
+  let targetItem = null;
+  if (typeof indexOrTanggal === "number") {
+    targetItem = fetchedHariLiburList[indexOrTanggal];
+  } else {
+    targetItem = fetchedHariLiburList.find((it) => formatCleanDateLocal(it.tanggal || it.TANGGAL) === formatCleanDateLocal(indexOrTanggal));
+  }
+  if (!targetItem) return;
 
-  const cleanTgl = formatCleanDateLocal(tgl);
-  const newItem = buildSiswaPayload({ npsn, tanggal: cleanTgl, keterangan_libur: ket }, schoolId);
-  fetchedHariLiburList.push(newItem);
+  const tglClean = formatCleanDateLocal(targetItem.tanggal || targetItem.TANGGAL);
+  const ketText = targetItem.keterangan_libur || targetItem.keterangan || targetItem.KETERANGAN_LIBUR || "-";
+  if (!confirm(`Hapus hari libur ${tglClean} (${ketText})?`)) return;
+
+  fetchedHariLiburList = fetchedHariLiburList.filter((it) => formatCleanDateLocal(it.tanggal || it.TANGGAL) !== tglClean);
   localStorage.setItem("CACHE_HARI_LIBUR", JSON.stringify(fetchedHariLiburList));
   renderHariLiburView();
 
+  if (navigator.onLine && npsn && typeof supabaseClient !== "undefined" && supabaseClient) {
+    try {
+      const { error } = await supabaseClient
+        .from("hari_libur")
+        .delete()
+        .eq("npsn", npsn)
+        .eq("tanggal", tglClean);
+
+      if (error) {
+        alert("Dihapus lokal, gagal hapus di Server: " + error.message);
+      }
+    } catch (e) {
+      // Abaikan error jaringan
+    }
+  }
+}
+
+function renderHariLiburView() {
+  const container = document.getElementById("hari-libur-list-container");
+  if (!container) return;
+
+  if (!Array.isArray(fetchedHariLiburList) || fetchedHariLiburList.length === 0) {
+    container.innerHTML = `<div class="text-xs text-gray-400 text-center py-4">Belum ada data hari libur tersimpan.</div>`;
+    return;
+  }
+
+  container.innerHTML = fetchedHariLiburList.map((item, idx) => {
+    const tgl = formatCleanDateLocal(item.tanggal || item.TANGGAL);
+    const ket = item.keterangan_libur || item.keterangan || item.KETERANGAN_LIBUR || "-";
+    return `
+      <div class="bg-white p-3 rounded-xl border border-gray-200 flex items-center justify-between text-xs gap-2">
+        <div>
+          <span class="font-bold text-blue-900 block">${tgl}</span>
+          <span class="text-gray-700">${ket}</span>
+        </div>
+        <button onclick="deleteHariLiburItem(${idx})" class="px-2.5 py-1 bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-[10px] font-bold hover:bg-rose-100">
+          <i class="fa-solid fa-trash"></i> Hapus
+        </button>
+      </div>
+    `;
+  }).join("");
+}
+
+async function saveHariLiburNew() {
+  const tglEl = document.getElementById("input-libur-tanggal");
+  const ketEl = document.getElementById("input-libur-ket");
+  const tgl = tglEl ? tglEl.value : "";
+  const ket = ketEl ? ketEl.value.trim() : "";
+  const npsn = getCurrentNpsn();
+  const schoolId = getCurrentSchoolId();
+
+  if (!tgl || !ket) return alert("Tanggal & Keterangan wajib diisi!");
+
+  const cleanTgl = formatCleanDateLocal(tgl);
+  const newItem = buildSiswaPayload(
+    {
+      npsn: npsn || "",
+      tanggal: cleanTgl,
+      keterangan_libur: ket
+    },
+    schoolId
+  );
+
+  const existingIdx = fetchedHariLiburList.findIndex(
+    (it) => formatCleanDateLocal(it.tanggal || it.TANGGAL) === cleanTgl
+  );
+  if (existingIdx >= 0) {
+    fetchedHariLiburList[existingIdx] = newItem;
+  } else {
+    fetchedHariLiburList.push(newItem);
+  }
+  fetchedHariLiburList.sort((a, b) =>
+    formatCleanDateLocal(a.tanggal || a.TANGGAL).localeCompare(formatCleanDateLocal(b.tanggal || b.TANGGAL))
+  );
+
+  localStorage.setItem("CACHE_HARI_LIBUR", JSON.stringify(fetchedHariLiburList));
+  renderHariLiburView();
+
+  if (tglEl) tglEl.value = "";
+  if (ketEl) ketEl.value = "";
+
   if (navigator.onLine && npsn) {
-    await supabaseClient.from("hari_libur").upsert([newItem]);
+    try {
+      const { error } = await supabaseClient
+        .from("hari_libur")
+        .upsert([newItem], { onConflict: "npsn,tanggal" });
+
+      if (!error) {
+        await loadHariLiburFromServer();
+        alert("Hari libur berhasil disimpan ke Server!");
+      } else {
+        alert("Tersimpan lokal, namun gagal memperbarui Server: " + error.message);
+      }
+    } catch (e) {
+      alert("Hari libur tersimpan lokal di HP.");
+    }
+  } else {
+    alert("Hari libur tersimpan di HP secara offline.");
   }
 }
 
@@ -1212,6 +1333,7 @@ setInterval(() => {
 window.addEventListener("online", () => {
   syncQueueToGAS();
   autoDownloadMasterStudents();
+  loadHariLiburFromServer();
 });
 
 window.onload = async () => {
@@ -1248,6 +1370,7 @@ window.onload = async () => {
 
   if (navigator.onLine) {
     autoDownloadMasterStudents(todayRealStr);
+    loadHariLiburFromServer();
   } else {
     loadLocalHistoryToMemory();
   }
