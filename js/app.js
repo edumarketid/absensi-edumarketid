@@ -29,7 +29,17 @@ function getCurrentSchoolId() {
 function buildUniqueQrCode(npsn, idSiswa) {
   const cleanNpsn = String(npsn || "").trim();
   const cleanId = String(idSiswa || "").trim();
-  return cleanNpsn ? `${cleanNpsn}-${cleanId}` : cleanId;
+  if (!cleanId) return "";
+  if (cleanNpsn && cleanId.startsWith(cleanNpsn)) return cleanId;
+  return cleanNpsn ? `${cleanNpsn}${cleanId}` : cleanId;
+}
+
+function resolveNisNipd(studentObj) {
+  const s = studentObj || {};
+  const nipdVal = String(s.nipd || s.NIPD || "").trim();
+  const nisVal = String(s.nis || s.NIS || "").trim();
+  const nisnVal = String(s.nisn || s.NISN || "").trim();
+  return nipdVal || nisVal || nisnVal || "-";
 }
 
 function renderMenuModalGrid() {
@@ -198,11 +208,15 @@ async function previewCSVFile() {
     if (window.DapodikImporter && typeof window.DapodikImporter.parseDapodikFile === "function") {
       const res = await window.DapodikImporter.parseDapodikFile(file, { npsn });
       parsedBatchStudents = (res.students || []).map((st, idx) => {
-        const fallbackId = st.nipd || st.nisn || `DPD-${idx + 1}`;
+        const seqCode = "S" + String(idx + 1).padStart(2, "0");
+        const rawId = String(st.id_siswa || "").trim();
+        const idSiswa = rawId || seqCode;
+        const nipdVal = String(st.nipd || st.nis || st.nisn || "").trim();
         return {
-          id_siswa: fallbackId,
+          id_siswa: idSiswa,
+          nis: nipdVal || "-",
+          nipd: nipdVal,
           nisn: st.nisn || "-",
-          nipd: st.nipd || "",
           nama: st.nama || st.nama_siswa || "",
           kelas: st.kelas || st.rombel || "Umum",
           jk: st.jk || "",
@@ -221,8 +235,11 @@ async function previewCSVFile() {
         const cols = parseCSVLine(lines[i]);
 
         if (cols.length >= 3 && cols[0]) {
+          const nipdVal = String(cols[1] || cols[5] || "").trim();
           parsedBatchStudents.push({
-            id_siswa: cols[0],
+            id_siswa: String(cols[0]).trim(),
+            nis: nipdVal || "-",
+            nipd: nipdVal,
             nisn: cols[1] || "-",
             nama: cols[2] || "",
             kelas: cols[3] || "Umum",
@@ -242,7 +259,7 @@ async function previewCSVFile() {
             <span class="text-[9px] font-extrabold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded">${s.kelas}</span>
           </div>
           <div class="text-[9px] text-gray-500 flex justify-between">
-            <span>ID: ${s.id_siswa} | NISN: ${s.nisn}</span>
+            <span>ID: ${s.id_siswa} | NIS/NIPD: ${resolveNisNipd(s)}</span>
             <span class="font-bold text-gray-700">TTL: ${s.ttl || "-"}</span>
           </div>
         </div>
@@ -270,29 +287,47 @@ async function processBatchUploadSiswa() {
   btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan ${parsedBatchStudents.length} Siswa...`;
 
   try {
-    if (typeof saveStudentsBatchToDB === "function") {
-      await saveStudentsBatchToDB(parsedBatchStudents, npsn, schoolId);
+    const normalizedBatch = parsedBatchStudents.map((s, idx) => {
+      const seqCode = "S" + String(idx + 1).padStart(2, "0");
+      const baseId = String(s.id_siswa || seqCode).trim();
+      const nipdVal = String(s.nipd || s.nis || "").trim();
+      return {
+        ...s,
+        id_siswa: baseId,
+        nis: nipdVal || "-",
+        nipd: nipdVal
+      };
+    });
+
+    if (typeof replaceStudentsBatchInDB === "function") {
+      await replaceStudentsBatchInDB(normalizedBatch, npsn, schoolId);
+    } else if (typeof saveStudentsBatchToDB === "function") {
+      await saveStudentsBatchToDB(normalizedBatch, npsn, schoolId);
     } else {
       const tx = db.transaction("students", "readwrite");
       const store = tx.objectStore("students");
-      parsedBatchStudents.forEach((s) => store.put({ ...s, npsn, sekolah_id: schoolId }));
+      store.clear();
+      normalizedBatch.forEach((s) => store.put({ ...s, npsn, sekolah_id: schoolId }));
       await new Promise((resolve) => {
         tx.oncomplete = resolve;
       });
     }
 
-    loadStudentsView();
+    await loadStudentsView();
     populateClassDropdowns();
 
     if (navigator.onLine) {
       try {
-        const mappedForSupabase = parsedBatchStudents.map((s, idx) => {
-          const baseId = String(s.id_siswa || s.nisn || `DPD-${idx + 1}`).trim();
+        const mappedForSupabase = normalizedBatch.map((s) => {
+          const baseId = String(s.id_siswa).trim();
           const uniqueQr = buildUniqueQrCode(npsn, baseId);
+          const nisNipd = resolveNisNipd(s);
           return {
             npsn: npsn,
             sekolah_id: schoolId,
             id_siswa: baseId,
+            nis: nisNipd,
+            nipd: nisNipd,
             nisn: s.nisn,
             nama_lengkap: s.nama,
             nama: s.nama,
@@ -541,7 +576,10 @@ async function loadStudentsView() {
   if (!db) await initDatabase();
   const tx = db.transaction("students", "readonly");
   tx.objectStore("students").getAll().onsuccess = (e) => {
-    cachedStudents = e.target.result || [];
+    const rawList = e.target.result || [];
+    cachedStudents = typeof isCorruptedStudentRecord === "function"
+      ? rawList.filter((s) => !isCorruptedStudentRecord(s))
+      : rawList;
     filterStudentsList();
     renderClassSummaryBadges();
 
@@ -578,7 +616,8 @@ function filterStudentsList() {
   document.getElementById("std-count-total").innerText = activeStudents.length;
 
   const filtered = activeStudents.filter((s) => {
-    const matchQ = s.nama.toLowerCase().includes(q) || s.id_siswa.toLowerCase().includes(q) || (s.nisn && s.nisn.includes(q));
+    const nisNipd = resolveNisNipd(s).toLowerCase();
+    const matchQ = s.nama.toLowerCase().includes(q) || s.id_siswa.toLowerCase().includes(q) || nisNipd.includes(q) || (s.nisn && s.nisn.includes(q));
     const matchC = cls === "ALL" || s.kelas === cls;
     return matchQ && matchC;
   });
@@ -586,15 +625,16 @@ function filterStudentsList() {
   const container = document.getElementById("students-list-container");
   container.innerHTML = filtered.map((s) => `
     <div class="bg-white p-3 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
-      <div><h4 class="font-bold text-xs text-gray-900">${s.nama}</h4><p class="text-[10px] text-gray-500">ID: ${s.id_siswa} | NISN: ${s.nisn || "-"}</p></div>
+      <div><h4 class="font-bold text-xs text-gray-900">${s.nama}</h4><p class="text-[10px] text-gray-500">ID: ${s.id_siswa} | NIS/NIPD: ${resolveNisNipd(s)}</p></div>
       <span class="px-2 py-1 bg-emerald-50 text-emerald-700 font-bold text-[10px] rounded-lg">${s.kelas}</span>
     </div>
   `).join("");
 }
 
 function generateNextStudentId() {
-  if (!cachedStudents || cachedStudents.length === 0) return "S101";
+  if (!cachedStudents || cachedStudents.length === 0) return "S01";
   let maxNum = 0;
+  let padLen = 2;
   let prefix = "S";
   cachedStudents.forEach((s) => {
     if (s.id_siswa) {
@@ -603,14 +643,19 @@ function generateNextStudentId() {
       if (match) {
         prefix = match[1];
         const num = parseInt(match[2], 10);
-        if (!isNaN(num) && num > maxNum) maxNum = num;
+        if (!isNaN(num) && num > maxNum) {
+          maxNum = num;
+          padLen = Math.max(2, match[2].length);
+        }
       } else {
         const numOnly = parseInt(cleanId.replace(/\D/g, ""), 10);
         if (!isNaN(numOnly) && numOnly > maxNum) maxNum = numOnly;
       }
     }
   });
-  return maxNum === 0 ? "S101" : prefix + (maxNum + 1);
+  if (maxNum === 0) return "S01";
+  const nextNum = String(maxNum + 1).padStart(padLen, "0");
+  return prefix + nextNum;
 }
 
 function toggleView(viewName) {
@@ -657,11 +702,13 @@ function renderEditStudentsList() {
   const container = document.getElementById("edit-students-list-container");
   const q = document.getElementById("edit-std-search").value.toLowerCase();
 
-  const filtered = cachedStudents.filter((s) =>
-    s.nama.toLowerCase().includes(q) ||
-    s.id_siswa.toLowerCase().includes(q) ||
-    (s.nisn && s.nisn.includes(q))
-  );
+  const filtered = cachedStudents.filter((s) => {
+    const nisNipd = resolveNisNipd(s).toLowerCase();
+    return s.nama.toLowerCase().includes(q) ||
+      s.id_siswa.toLowerCase().includes(q) ||
+      nisNipd.includes(q) ||
+      (s.nisn && s.nisn.includes(q));
+  });
 
   if (filtered.length === 0) {
     container.innerHTML = `<div class="text-xs text-gray-400 text-center py-4">Siswa tidak ditemukan.</div>`;
@@ -679,7 +726,7 @@ function renderEditStudentsList() {
               ${isActive ? "Aktif" : "Non-Aktif"}
             </span>
           </div>
-          <p class="text-[10px] text-gray-500">ID: ${s.id_siswa} | NISN: ${s.nisn || "-"} | Kelas: <b>${s.kelas}</b></p>
+          <p class="text-[10px] text-gray-500">ID: ${s.id_siswa} | NIS/NIPD: ${resolveNisNipd(s)} | Kelas: <b>${s.kelas}</b></p>
         </div>
         <button onclick="openEditStudentModal('${s.id_siswa}')" class="px-3 py-1.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-xl text-xs font-bold hover:bg-blue-100">
           <i class="fa-solid fa-pen"></i> Edit
@@ -695,7 +742,7 @@ function openEditStudentModal(idSiswa) {
 
   document.getElementById("edit-modal-id-siswa").value = std.id_siswa;
   document.getElementById("edit-modal-nama").value = std.nama || "";
-  document.getElementById("edit-modal-nisn").value = std.nisn || "";
+  document.getElementById("edit-modal-nisn").value = resolveNisNipd(std) === "-" ? "" : resolveNisNipd(std);
   document.getElementById("edit-modal-kelas").value = std.kelas || "";
   document.getElementById("edit-modal-ttl").value = std.ttl || "";
   document.getElementById("edit-modal-status-toggle").checked = std.active === undefined || std.active === true;
@@ -710,7 +757,7 @@ function closeEditStudentModal() {
 async function saveEditStudentDetails() {
   const idSiswa = document.getElementById("edit-modal-id-siswa").value;
   const nama = document.getElementById("edit-modal-nama").value.trim();
-  const nisn = document.getElementById("edit-modal-nisn").value.trim();
+  const nisNipdInput = document.getElementById("edit-modal-nisn").value.trim();
   const kelas = document.getElementById("edit-modal-kelas").value.trim();
   const ttl = document.getElementById("edit-modal-ttl").value.trim();
   const isActive = document.getElementById("edit-modal-status-toggle").checked;
@@ -722,8 +769,11 @@ async function saveEditStudentDetails() {
 
   const std = cachedStudents.find((s) => s.id_siswa === idSiswa);
   if (std) {
+    const cleanNipd = nisNipdInput || std.nipd || std.nis || "-";
     std.nama = nama;
-    std.nisn = nisn;
+    std.nis = cleanNipd;
+    std.nipd = cleanNipd === "-" ? "" : cleanNipd;
+    std.nisn = nisNipdInput || std.nisn || "-";
     std.kelas = kelas;
     std.ttl = ttl;
     std.active = isActive;
@@ -750,6 +800,8 @@ async function saveEditStudentDetails() {
                 npsn: npsn,
                 sekolah_id: schoolId,
                 id_siswa: std.id_siswa,
+                nis: cleanNipd,
+                nipd: cleanNipd === "-" ? null : cleanNipd,
                 nama_lengkap: std.nama,
                 nama: std.nama,
                 nisn: std.nisn,
@@ -918,7 +970,7 @@ function forceCheckAppUpdate() {
 
 async function saveNewStudentToDB() {
   const idSiswa = document.getElementById("new-std-id").value.trim();
-  const nisn = document.getElementById("new-std-nisn").value.trim();
+  const nisNipd = document.getElementById("new-std-nisn").value.trim();
   const nama = document.getElementById("new-std-nama").value.trim();
   const kelas = document.getElementById("new-std-kelas").value.trim();
   const ttl = document.getElementById("new-std-ttl").value.trim();
@@ -927,11 +979,14 @@ async function saveNewStudentToDB() {
 
   if (!idSiswa || !nama || !kelas) return alert("ID, Nama, dan Kelas Wajib diisi!");
 
+  const cleanNipd = nisNipd || "-";
   const newStudentLocal = {
     npsn,
     sekolah_id: schoolId,
     id_siswa: idSiswa,
-    nisn: nisn || "-",
+    nis: cleanNipd,
+    nipd: cleanNipd === "-" ? "" : cleanNipd,
+    nisn: cleanNipd,
     nama: nama,
     kelas: kelas,
     ttl: ttl || "-",
@@ -951,7 +1006,9 @@ async function saveNewStudentToDB() {
       npsn: npsn,
       sekolah_id: schoolId,
       id_siswa: idSiswa,
-      nisn: nisn || "-",
+      nis: cleanNipd,
+      nipd: cleanNipd === "-" ? null : cleanNipd,
+      nisn: cleanNipd,
       nama_lengkap: nama,
       nama: nama,
       kelas: kelas,
