@@ -178,7 +178,7 @@ async function submitSchoolPinLogin() {
 
   if (!navigator.onLine) {
     if (errEl) {
-      errEl.innerText = "Perangkat offline. Hubungkan internet untuk verifikasi PIN pertama kali.";
+      errEl.innerText = "Perangkat offline. Hubungkan internet untuk verifikasi PIN.";
       errEl.classList.remove("hidden");
     }
     return;
@@ -201,7 +201,7 @@ async function submitSchoolPinLogin() {
     }
 
     if (!data || data.ok !== true) {
-      const msg = (data && data.message) || "PIN tidak valid atau paket sekolah tidak aktif.";
+      const msg = (data && data.message) || "PIN tidak valid atau modul sekolah belum aktif.";
       if (errEl) {
         errEl.innerText = msg;
         errEl.classList.remove("hidden");
@@ -228,24 +228,6 @@ async function submitSchoolPinLogin() {
       btnEl.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> Verifikasi & Masuk Sekolah`;
     }
   }
-}
-
-function logoutSchoolPinSession() {
-  if (!confirm("Keluar dari sesi sekolah saat ini dan minta PIN ulang?")) return;
-  localStorage.removeItem("SCHOOL_NPSN");
-  localStorage.removeItem("SCHOOL_ID");
-  localStorage.removeItem("EDUMARKET_SCHOOL_ID");
-  localStorage.removeItem("ACTIVE_SCHOOL_ID");
-  localStorage.removeItem("SCHOOL_NAME");
-  localStorage.removeItem("ACADEMIC_YEAR");
-  localStorage.removeItem("PRINCIPAL_NAME");
-  localStorage.removeItem("PRINCIPAL_NIP");
-  localStorage.removeItem("CACHE_HARI_LIBUR");
-  if (typeof ACTIVE_NPSN !== "undefined") ACTIVE_NPSN = "";
-  if (typeof ACTIVE_SCHOOL_ID !== "undefined") ACTIVE_SCHOOL_ID = null;
-
-  applySchoolIdentityToUI();
-  openSchoolPinModal();
 }
 
 async function promptDirectSchoolLoginIfNeeded() {
