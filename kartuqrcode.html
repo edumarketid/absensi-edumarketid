@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cetak Kartu Pelajar Siswa</title>
-<script src="[https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js](https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js)"></script>
-<script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#172033}
@@ -13,7 +13,7 @@ body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#172033}
 .top{background:#fff;border:1px solid #dbe4ef;border-radius:18px;padding:16px;box-shadow:0 8px 25px #0f285012;margin-bottom:14px}
 .top h1{margin:0;color:#0b3b82;font-size:22px}
 .top p{margin:5px 0 0;color:#64748b;font-size:12px}
-.field{background:#f8fafc;border:1px solid #dbe4ef;border-radius:12px;padding:10px}
+.field{background:#f8fafc;border:1px solid #dbe4ef;border-radius:12px;padding:10px;margin-bottom:8px}
 .field label{display:block;font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:5px}
 .field input,.field select{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;outline:none}
 .buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -103,7 +103,7 @@ body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#172033}
         <div class="logo-box">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
             <label style="font-size:10px;font-weight:800;color:#64748b;">LOGO KIRI (DAERAH)</label>
-            <button onclick="hapusLogo('kiri')" style="border:0;background:none;color:#ef4444;font-size:10px;font-weight:bold;cursor:pointer;">[Hapus Logo]</button>
+            <button type="button" onclick="hapusLogo('kiri')" style="border:0;background:none;color:#ef4444;font-size:10px;font-weight:bold;cursor:pointer;">[Hapus Logo]</button>
           </div>
           <div class="logo-preview" id="prevKiri"><span>Belum ada logo</span></div>
           <input type="file" id="logoKiri" accept="image/png,image/jpeg,image/webp">
@@ -111,7 +111,7 @@ body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#172033}
         <div class="logo-box" style="margin-top:8px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
             <label style="font-size:10px;font-weight:800;color:#64748b;">LOGO KANAN (SEKOLAH)</label>
-            <button onclick="hapusLogo('kanan')" style="border:0;background:none;color:#ef4444;font-size:10px;font-weight:bold;cursor:pointer;">[Hapus Logo]</button>
+            <button type="button" onclick="hapusLogo('kanan')" style="border:0;background:none;color:#ef4444;font-size:10px;font-weight:bold;cursor:pointer;">[Hapus Logo]</button>
           </div>
           <div class="logo-preview" id="prevKanan"><span>Belum ada logo</span></div>
           <input type="file" id="logoKanan" accept="image/png,image/jpeg,image/webp">
@@ -119,9 +119,9 @@ body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#172033}
       </div>
     </div>
     <div class="buttons">
-      <button class="btn primary" onclick="simpanPengaturan()">Simpan Pengaturan</button>
-      <button class="btn secondary" onclick="muatDataDanPengaturan()">Segarkan Data</button>
-      <button class="btn green" onclick="window.print()">Cetak Kartu</button>
+      <button type="button" class="btn primary" onclick="simpanPengaturan()">Simpan Pengaturan</button>
+      <button type="button" class="btn secondary" onclick="muatDataDanPengaturan()">Segarkan Data</button>
+      <button type="button" class="btn green" onclick="window.print()">Cetak Kartu</button>
     </div>
     <div id="status" class="status">Memuat data...</div>
   </section>
@@ -131,9 +131,9 @@ body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#172033}
       <input id="cari" placeholder="Cari nama / NISN / ID / Kelas..." oninput="renderDaftar()">
     </div>
     <div class="buttons" style="margin-top:0">
-      <button class="btn secondary" onclick="pilihSemua()">Pilih Semua</button>
-      <button class="btn secondary" onclick="hapusSemua()">Hapus Semua</button>
-      <button class="btn primary" onclick="buatPreview()">Tampilkan Kartu Terpilih</button>
+      <button type="button" class="btn secondary" onclick="pilihSemua()">Pilih Semua</button>
+      <button type="button" class="btn secondary" onclick="hapusSemua()">Hapus Semua</button>
+      <button type="button" class="btn primary" onclick="buatPreview()">Tampilkan Kartu Terpilih</button>
     </div>
     <div class="students" id="students"><div class="empty">Memuat data siswa...</div></div>
   </section>
@@ -144,9 +144,9 @@ body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#172033}
 </div>
 
 <script>
-const PORTAL_SB_URL = "[https://dxajtfkjewarkcohnizt.supabase.co](https://dxajtfkjewarkcohnizt.supabase.co)";
+const PORTAL_SB_URL = "https://dxajtfkjewarkcohnizt.supabase.co";
 const PORTAL_SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4YWp0ZmtqZXdhcmtjb2huaXp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MjM3MjYsImV4cCI6MjExMjI5OTcyNn0.2oRM49BZNiBCwbrdikXKusqzpr4grQOqR0RGB9B1uUM";
-const supabaseClient = supabase.createClient(PORTAL_SB_URL, PORTAL_SB_KEY);
+const supabaseClient = window.supabase.createClient(PORTAL_SB_URL, PORTAL_SB_KEY);
 
 function resolveNpsn() {
   const params = new URLSearchParams(window.location.search);
@@ -190,6 +190,12 @@ function setStatus(t, bad = false) {
   e.style.color = bad ? "#b91c1c" : "#166534";
 }
 
+function isStudentActive(s) {
+  if (s.active !== undefined && s.active !== null) return Boolean(s.active);
+  const st = String(s.status || "Aktif").trim().toLowerCase();
+  return !st.includes("non");
+}
+
 async function muatDataDanPengaturan() {
   const npsn = resolveNpsn();
   if (!npsn) {
@@ -202,22 +208,28 @@ async function muatDataDanPengaturan() {
   try {
     const { data: stdData, error: stdError } = await supabaseClient
       .from("siswa")
-      .select("id, id_siswa, nisn, nama_lengkap, nama, kelas, ttl, status, active, npsn")
+      .select("id, id_siswa, nisn, nama_lengkap, nama, kelas, ttl, status, active, kode_qr, qr_code_key, npsn")
       .eq("npsn", npsn);
 
     if (stdError) throw stdError;
 
     siswa = (stdData || [])
-      .filter((s) => s.status === "Aktif" || s.status === undefined || s.active === true)
-      .map((s) => ({
-        id_siswa: s.id_siswa || s.id,
-        nama: s.nama_lengkap || s.nama || "",
-        nisn: s.nisn || "-",
-        kelas: s.kelas || "-",
-        ttl: s.ttl || "-",
-        qr_key: s.id_siswa || s.id
-      }))
-      .sort((a, b) => a.nama.localeCompare(b.nama));
+      .filter((s) => isStudentActive(s))
+      .map((s) => {
+        const idSiswa = String(s.id_siswa || s.id || "").trim();
+        const nama = String(s.nama_lengkap || s.nama || "").trim();
+        const qrKey = String(s.kode_qr || s.qr_code_key || idSiswa).trim();
+        return {
+          id_siswa: idSiswa,
+          nama,
+          nisn: s.nisn || "-",
+          kelas: s.kelas || "-",
+          ttl: s.ttl || "-",
+          qr_key: qrKey
+        };
+      })
+      .filter((s) => s.id_siswa && s.nama)
+      .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 
     const { data: cfgData } = await supabaseClient
       .from("pengaturan")
@@ -337,7 +349,11 @@ async function simpanPengaturan() {
       { npsn, kunci: "BINGKAI_KARTU", nilai: bingkai }
     ];
 
-    await supabaseClient.from("pengaturan").upsert(settingsArray, { onConflict: "npsn,kunci" });
+    const { error: cfgErr } = await supabaseClient
+      .from("pengaturan")
+      .upsert(settingsArray, { onConflict: "npsn,kunci" });
+    if (cfgErr) throw cfgErr;
+
     localStorage.setItem("SCHOOL_NAME", schoolName);
 
     if (logoKiriFile) {
