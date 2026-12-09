@@ -426,7 +426,6 @@ async function promptDirectSchoolLoginIfNeeded() {
   const urlNpsn = (urlParams.get("npsn") || "").trim();
   const urlSchoolId = (urlParams.get("sekolah_id") || urlParams.get("school_id") || "").trim();
 
-  // Jika link datang dengan ?npsn=... dari edumarket.id, tetap wajib verifikasi PIN
   if (urlNpsn || urlSchoolId) {
     const currentVerifiedNpsn = getCurrentNpsn();
     const alreadyVerifiedTarget =
@@ -474,6 +473,32 @@ async function promptDirectSchoolLoginIfNeeded() {
   return false;
 }
 
+async function loadPengaturanWaktuFromServer(targetNpsn, targetSchoolId) {
+  const npsn = String(targetNpsn || getCurrentNpsn() || "").trim();
+  const schoolId = String(targetSchoolId || getCurrentSchoolId() || "").trim();
+  if (!navigator.onLine || typeof supabaseClient === "undefined" || !supabaseClient) return;
+  if (!npsn && !schoolId) return;
+
+  try {
+    let q = supabaseClient.from("pengaturan_waktu").select("npsn, sekolah_id, kunci_waktu, nilai");
+    q = npsn ? q.eq("npsn", npsn) : q.eq("sekolah_id", schoolId);
+    const { data, error } = await q;
+    if (error) throw error;
+
+    if (Array.isArray(data) && data.length > 0) {
+      const timeObj = {};
+      data.forEach((row) => {
+        if (row && row.kunci_waktu) {
+          timeObj[String(row.kunci_waktu).trim()] = row.nilai ?? "";
+        }
+      });
+      applyTimeSettingsFromCloud(timeObj);
+    }
+  } catch (e) {
+    console.warn("Gagal memuat pengaturan_waktu dari server:", e && e.message ? e.message : e);
+  }
+}
+
 async function loadSchoolSettingsFromServer(targetNpsn, targetSchoolId) {
   const npsn = String(targetNpsn || getCurrentNpsn() || "").trim();
   const schoolId = String(targetSchoolId || getCurrentSchoolId() || "").trim();
@@ -505,6 +530,8 @@ async function loadSchoolSettingsFromServer(targetNpsn, targetSchoolId) {
       });
       applySchoolIdentityToUI();
     }
+
+    await loadPengaturanWaktuFromServer(npsn, schoolId);
   } catch (e) {
     // Gunakan data lokal jika gagal mengambil dari server
   }
@@ -1124,28 +1151,42 @@ async function saveDaysTimeSettings() {
     timeSettingsToSave[`TIME_${day.key}_SIANG_START`] = sStart;
     timeSettingsToSave[`TIME_${day.key}_SIANG_LIMIT`] = sLimit;
   });
+
   renderTimeSettingsSummary();
   refreshRealtimeSessionUI();
 
-  if (navigator.onLine && npsn) {
+  if (!npsn || !isSchoolPinVerifiedForSession()) {
+    alert("Pengaturan jam tersimpan lokal. Konfirmasi PIN sekolah agar tersinkron ke Server.");
+    return;
+  }
+
+  if (navigator.onLine && typeof supabaseClient !== "undefined" && supabaseClient) {
     try {
       const settingsArray = Object.keys(timeSettingsToSave).map((k) =>
         buildSiswaPayload(
           {
             npsn: npsn,
             kunci_waktu: k,
-            nilai: timeSettingsToSave[k]
+            nilai: timeSettingsToSave[k],
+            updated_at: new Date().toISOString()
           },
           schoolId
         )
       );
-      await supabaseClient.from("pengaturan_waktu").upsert(settingsArray);
-      alert("Pengaturan jam tersimpan di Server!");
+
+      const { error } = await supabaseClient
+        .from("pengaturan_waktu")
+        .upsert(settingsArray, { onConflict: "npsn,kunci_waktu" });
+
+      if (error) throw error;
+
+      await loadPengaturanWaktuFromServer(npsn, schoolId);
+      alert("Pengaturan jam berhasil tersimpan di Server!");
     } catch (e) {
-      alert("Pengaturan tersimpan lokal.");
+      alert("Tersimpan lokal, gagal simpan ke Server: " + (e && e.message ? e.message : e));
     }
   } else {
-    alert("Perangkat offline atau NPSN belum diset. Tersimpan di HP ini.");
+    alert("Perangkat offline. Pengaturan tersimpan lokal di HP.");
   }
 }
 
