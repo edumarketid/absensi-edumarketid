@@ -132,14 +132,31 @@ function applySchoolIdentityToUI() {
   if (nipInput) nipInput.value = principalNip;
 }
 
+function setPinModalFeedback(message, isError) {
+  const modal = ensureSchoolPinModal();
+  const errEl = modal.querySelector("#school-pin-error-msg");
+  const okEl = modal.querySelector("#school-pin-success-msg");
+
+  if (errEl) {
+    errEl.innerText = isError ? message : "";
+    errEl.style.display = isError && message ? "block" : "none";
+    errEl.classList.toggle("hidden", !(isError && message));
+  }
+  if (okEl) {
+    okEl.innerText = !isError ? message : "";
+    okEl.style.display = !isError && message ? "block" : "none";
+    okEl.classList.toggle("hidden", !(!isError && message));
+  }
+}
+
 function ensureSchoolPinModal() {
   let modal = document.getElementById("school-pin-login-modal");
   if (modal) return modal;
 
   modal = document.createElement("div");
   modal.id = "school-pin-login-modal";
-  modal.className = "fixed inset-0 z-[999] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 hidden";
-  modal.style.cssText = "position:fixed;inset:0;z-index:999;background:rgba(15,23,42,0.75);display:none;align-items:center;justify-content:center;padding:16px;";
+  modal.className = "fixed inset-0 z-[9999] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 hidden";
+  modal.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);display:none;align-items:center;justify-content:center;padding:16px;";
   modal.innerHTML = `
     <div style="background:#ffffff;width:100%;max-width:380px;border-radius:24px;padding:20px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:14px;">
       <div style="display:flex;align-items:center;gap:12px;">
@@ -147,7 +164,7 @@ function ensureSchoolPinModal() {
           <i class="fa-solid fa-key"></i>
         </div>
         <div>
-          <h3 style="margin:0;font-size:15px;font-weight:800;color:#111827;">Login PIN Sekolah</h3>
+          <h3 style="margin:0;font-size:15px;font-weight:800;color:#111827;">Konfirmasi PIN Sekolah</h3>
           <p style="margin:2px 0 0;font-size:11px;color:#6b7280;">Masukkan PIN dari portal <b>edumarket.id</b></p>
         </div>
       </div>
@@ -156,10 +173,11 @@ function ensureSchoolPinModal() {
         <label for="input-school-pin-code" style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:6px;">PIN Sekolah</label>
         <input type="password" id="input-school-pin-code" inputmode="numeric" autocomplete="off" placeholder="Ketik PIN Sekolah..." style="width:100%;box-sizing:border-box;padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;font-size:14px;font-weight:800;letter-spacing:2px;text-align:center;color:#111827;">
         <p id="school-pin-error-msg" style="margin:6px 0 0;font-size:11px;font-weight:700;color:#dc2626;display:none;"></p>
+        <p id="school-pin-success-msg" style="margin:6px 0 0;font-size:11px;font-weight:700;color:#059669;display:none;"></p>
       </div>
 
       <button type="button" id="btn-submit-school-pin" onclick="submitSchoolPinLogin()" style="width:100%;padding:12px 16px;background:#059669;color:#ffffff;border:none;border-radius:16px;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
-        <i class="fa-solid fa-right-to-bracket"></i> Masuk Aplikasi Absensi
+        <i class="fa-solid fa-circle-check"></i> Konfirmasi & Masuk
       </button>
     </div>
   `;
@@ -179,13 +197,9 @@ function ensureSchoolPinModal() {
 
 function openSchoolPinModal() {
   const modal = ensureSchoolPinModal();
-  const errEl = modal.querySelector("#school-pin-error-msg");
   const inputEl = modal.querySelector("#input-school-pin-code");
-  if (errEl) {
-    errEl.innerText = "";
-    errEl.style.display = "none";
-    errEl.classList.add("hidden");
-  }
+  setPinModalFeedback("", false);
+  setPinModalFeedback("", true);
   if (inputEl) inputEl.value = "";
   modal.classList.remove("hidden");
   modal.style.display = "flex";
@@ -293,36 +307,26 @@ async function fetchAndStoreStudentsFromServer(targetNpsn, targetSchoolId) {
 async function submitSchoolPinLogin() {
   const modal = ensureSchoolPinModal();
   const inputEl = modal.querySelector("#input-school-pin-code");
-  const errEl = modal.querySelector("#school-pin-error-msg");
   const btnEl = modal.querySelector("#btn-submit-school-pin");
 
   const pinVal = String((inputEl && inputEl.value) || "").trim();
   if (!pinVal) {
-    if (errEl) {
-      errEl.innerText = "Silakan masukkan PIN sekolah terlebih dahulu.";
-      errEl.style.display = "block";
-      errEl.classList.remove("hidden");
-    }
+    setPinModalFeedback("Silakan ketik PIN sekolah terlebih dahulu.", true);
+    if (inputEl) inputEl.focus();
     return;
   }
 
   if (!navigator.onLine) {
-    if (errEl) {
-      errEl.innerText = "Perangkat offline. Hubungkan internet untuk verifikasi PIN.";
-      errEl.style.display = "block";
-      errEl.classList.remove("hidden");
-    }
+    setPinModalFeedback("Perangkat offline. Hubungkan internet untuk konfirmasi PIN.", true);
     return;
   }
 
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Memverifikasi PIN...`;
+    btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengonfirmasi PIN...`;
   }
-  if (errEl) {
-    errEl.style.display = "none";
-    errEl.classList.add("hidden");
-  }
+  setPinModalFeedback("", false);
+  setPinModalFeedback("", true);
 
   try {
     const { data, error } = await supabaseClient.rpc("verifikasi_pin_sekolah", {
@@ -331,40 +335,45 @@ async function submitSchoolPinLogin() {
     });
 
     if (error) {
-      throw new Error(error.message || "Gagal memverifikasi PIN.");
+      throw new Error(error.message || "Gagal mengonfirmasi PIN.");
     }
 
     if (!data || data.ok !== true) {
-      const msg = (data && data.message) || "PIN tidak valid atau modul sekolah belum aktif.";
-      if (errEl) {
-        errEl.innerText = msg;
-        errEl.style.display = "block";
-        errEl.classList.remove("hidden");
-      }
+      const msg = (data && data.message) || "PIN tidak valid atau modul absensi belum aktif.";
+      setPinModalFeedback(msg, true);
       return;
     }
 
-    setActiveSchoolSession(data.npsn, data.sekolah_id, data.nama_sekolah);
+    const resolvedName = String(data.nama_sekolah || "").trim();
+    setActiveSchoolSession(data.npsn, data.sekolah_id, resolvedName);
     applySchoolIdentityToUI();
-    closeSchoolPinModal();
 
     await loadSchoolSettingsFromServer(data.npsn, data.sekolah_id);
     if (typeof autoDownloadMasterStudents === "function") {
       await autoDownloadMasterStudents();
     }
-    await fetchAndStoreStudentsFromServer(data.npsn, data.sekolah_id);
+    const studentsLoaded = await fetchAndStoreStudentsFromServer(data.npsn, data.sekolah_id);
     await loadHariLiburFromServer();
-    alert(`Berhasil masuk sebagai ${localStorage.getItem("SCHOOL_NAME") || data.nama_sekolah}!`);
+
+    const finalSchoolName = (localStorage.getItem("SCHOOL_NAME") || resolvedName || `NPSN ${data.npsn}`).trim();
+    setPinModalFeedback(
+      `PIN terkonfirmasi: ${finalSchoolName} (${studentsLoaded.length} siswa dimuat).`,
+      false
+    );
+
+    setTimeout(() => {
+      closeSchoolPinModal();
+      alert(`Konfirmasi PIN berhasil! Sekolah aktif: ${finalSchoolName}`);
+    }, 350);
   } catch (err) {
-    if (errEl) {
-      errEl.innerText = err && err.message ? err.message : "Terjadi kesalahan saat verifikasi PIN.";
-      errEl.style.display = "block";
-      errEl.classList.remove("hidden");
-    }
+    setPinModalFeedback(
+      err && err.message ? err.message : "Terjadi kesalahan saat konfirmasi PIN.",
+      true
+    );
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.innerHTML = `<i class="fa-solid fa-right-to-bracket"></i> Masuk Aplikasi Absensi`;
+      btnEl.innerHTML = `<i class="fa-solid fa-circle-check"></i> Konfirmasi & Masuk`;
     }
   }
 }
@@ -1564,7 +1573,7 @@ async function saveSchoolSettings() {
 
   if (!npsn) {
     openSchoolPinModal();
-    return alert("Silakan verifikasi PIN sekolah terlebih dahulu!");
+    return alert("Silakan konfirmasi PIN sekolah terlebih dahulu!");
   }
 
   if (!schoolName) return alert("Nama sekolah wajib diisi!");
