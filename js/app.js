@@ -6,6 +6,22 @@ function bukaHalamanCetakQR() {
   window.open("./kartuqrcode.html", "_blank");
 }
 
+function getExpectedNpsnFromUrlOrPending() {
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = String(params.get("npsn") || "").trim();
+  if (fromUrl) return fromUrl;
+  return String(localStorage.getItem("PENDING_SCHOOL_NPSN") || "").trim();
+}
+
+function isSchoolPinVerifiedForSession(expectedNpsn = "") {
+  const verifiedFlag = localStorage.getItem("SCHOOL_PIN_VERIFIED") === "true";
+  const activeNpsn = getCurrentNpsn();
+  const activeSchoolId = getCurrentSchoolId();
+  if (!verifiedFlag || (!activeNpsn && !activeSchoolId)) return false;
+  if (expectedNpsn && activeNpsn && activeNpsn !== expectedNpsn) return false;
+  return true;
+}
+
 function getCurrentNpsn() {
   if (typeof ACTIVE_NPSN !== "undefined" && ACTIVE_NPSN) {
     return String(ACTIVE_NPSN).trim();
@@ -20,7 +36,7 @@ function getCurrentNpsn() {
   return "";
 }
 
-function setActiveSchoolSession(npsnVal, schoolIdVal, schoolNameVal) {
+function setActiveSchoolSession(npsnVal, schoolIdVal, schoolNameVal, pinVerified = false) {
   const cleanNpsn = String(npsnVal || "").trim();
   const cleanSchoolId = String(schoolIdVal || "").trim();
   const cleanSchoolName = String(schoolNameVal || "").trim();
@@ -39,6 +55,10 @@ function setActiveSchoolSession(npsnVal, schoolIdVal, schoolNameVal) {
   }
   if (cleanSchoolName) {
     localStorage.setItem("SCHOOL_NAME", cleanSchoolName);
+  }
+  if (pinVerified) {
+    localStorage.setItem("SCHOOL_PIN_VERIFIED", "true");
+    localStorage.removeItem("PENDING_SCHOOL_NPSN");
   }
 }
 
@@ -100,6 +120,7 @@ function applySchoolIdentityToUI() {
   const academicYear = (localStorage.getItem("ACADEMIC_YEAR") || "2026/2027").trim();
   const principalName = (localStorage.getItem("PRINCIPAL_NAME") || "").trim();
   const principalNip = (localStorage.getItem("PRINCIPAL_NIP") || "").trim();
+  const pinVerified = isSchoolPinVerifiedForSession();
 
   const headerEl = findSchoolHeaderElement();
   const nameInput = findSchoolNameInputElement();
@@ -117,16 +138,16 @@ function applySchoolIdentityToUI() {
     document.getElementById("nip-kepsek-input");
 
   if (headerEl) {
-    if (schoolName) {
+    if (pinVerified && schoolName) {
       headerEl.innerText = `${schoolName} (${academicYear})`;
-    } else if (npsn) {
+    } else if (pinVerified && npsn) {
       headerEl.innerText = `NPSN ${npsn} (${academicYear})`;
     } else {
       headerEl.innerText = "Input PIN Sekolah";
     }
   }
 
-  if (nameInput) nameInput.value = schoolName || (npsn ? `NPSN ${npsn}` : "");
+  if (nameInput) nameInput.value = pinVerified ? (schoolName || (npsn ? `NPSN ${npsn}` : "")) : "";
   if (yearInput) yearInput.value = academicYear;
   if (princInput) princInput.value = principalName;
   if (nipInput) nipInput.value = principalNip;
@@ -165,7 +186,7 @@ function ensureSchoolPinModal() {
         </div>
         <div>
           <h3 style="margin:0;font-size:15px;font-weight:800;color:#111827;">Konfirmasi PIN Sekolah</h3>
-          <p style="margin:2px 0 0;font-size:11px;color:#6b7280;">Masukkan PIN dari portal <b>edumarket.id</b></p>
+          <p id="school-pin-subtitle" style="margin:2px 0 0;font-size:11px;color:#6b7280;">Masukkan PIN dari portal <b>edumarket.id</b></p>
         </div>
       </div>
 
@@ -195,9 +216,18 @@ function ensureSchoolPinModal() {
   return modal;
 }
 
-function openSchoolPinModal() {
+function openSchoolPinModal(expectedNpsn = "") {
   const modal = ensureSchoolPinModal();
   const inputEl = modal.querySelector("#input-school-pin-code");
+  const subtitleEl = modal.querySelector("#school-pin-subtitle");
+  const targetNpsn = String(expectedNpsn || getExpectedNpsnFromUrlOrPending() || "").trim();
+
+  if (subtitleEl) {
+    subtitleEl.innerHTML = targetNpsn
+      ? `Konfirmasi PIN untuk <b>NPSN ${escapeHtmlAttr(targetNpsn)}</b> dari portal <b>edumarket.id</b>`
+      : `Masukkan PIN dari portal <b>edumarket.id</b>`;
+  }
+
   setPinModalFeedback("", false);
   setPinModalFeedback("", true);
   if (inputEl) inputEl.value = "";
@@ -310,6 +340,8 @@ async function submitSchoolPinLogin() {
   const btnEl = modal.querySelector("#btn-submit-school-pin");
 
   const pinVal = String((inputEl && inputEl.value) || "").trim();
+  const expectedNpsn = getExpectedNpsnFromUrlOrPending();
+
   if (!pinVal) {
     setPinModalFeedback("Silakan ketik PIN sekolah terlebih dahulu.", true);
     if (inputEl) inputEl.focus();
@@ -344,18 +376,28 @@ async function submitSchoolPinLogin() {
       return;
     }
 
+    const resolvedNpsn = String(data.npsn || "").trim();
+    if (expectedNpsn && resolvedNpsn !== expectedNpsn) {
+      setPinModalFeedback(`PIN tidak sesuai dengan NPSN tujuan (${expectedNpsn}).`, true);
+      return;
+    }
+
     const resolvedName = String(data.nama_sekolah || "").trim();
-    setActiveSchoolSession(data.npsn, data.sekolah_id, resolvedName);
+    setActiveSchoolSession(resolvedNpsn, data.sekolah_id, resolvedName, true);
     applySchoolIdentityToUI();
 
-    await loadSchoolSettingsFromServer(data.npsn, data.sekolah_id);
+    if (window.location.search.includes("npsn=")) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    await loadSchoolSettingsFromServer(resolvedNpsn, data.sekolah_id);
     if (typeof autoDownloadMasterStudents === "function") {
       await autoDownloadMasterStudents();
     }
-    const studentsLoaded = await fetchAndStoreStudentsFromServer(data.npsn, data.sekolah_id);
+    const studentsLoaded = await fetchAndStoreStudentsFromServer(resolvedNpsn, data.sekolah_id);
     await loadHariLiburFromServer();
 
-    const finalSchoolName = (localStorage.getItem("SCHOOL_NAME") || resolvedName || `NPSN ${data.npsn}`).trim();
+    const finalSchoolName = (localStorage.getItem("SCHOOL_NAME") || resolvedName || `NPSN ${resolvedNpsn}`).trim();
     setPinModalFeedback(
       `PIN terkonfirmasi: ${finalSchoolName} (${studentsLoaded.length} siswa dimuat).`,
       false
@@ -384,14 +426,34 @@ async function promptDirectSchoolLoginIfNeeded() {
   const urlNpsn = (urlParams.get("npsn") || "").trim();
   const urlSchoolId = (urlParams.get("sekolah_id") || urlParams.get("school_id") || "").trim();
 
+  // Jika link datang dengan ?npsn=... dari edumarket.id, tetap wajib verifikasi PIN
   if (urlNpsn || urlSchoolId) {
-    setActiveSchoolSession(urlNpsn, urlSchoolId, "");
-    applySchoolIdentityToUI();
-    if (navigator.onLine) {
-      await loadSchoolSettingsFromServer(urlNpsn, urlSchoolId);
-      await fetchAndStoreStudentsFromServer(urlNpsn, urlSchoolId);
+    const currentVerifiedNpsn = getCurrentNpsn();
+    const alreadyVerifiedTarget =
+      isSchoolPinVerifiedForSession(urlNpsn) &&
+      (!urlNpsn || currentVerifiedNpsn === urlNpsn);
+
+    if (alreadyVerifiedTarget) {
+      applySchoolIdentityToUI();
+      return true;
     }
-    return true;
+
+    localStorage.removeItem("SCHOOL_PIN_VERIFIED");
+    localStorage.removeItem("SCHOOL_ID");
+    localStorage.removeItem("SCHOOL_NAME");
+    if (typeof ACTIVE_SCHOOL_ID !== "undefined") {
+      ACTIVE_SCHOOL_ID = "";
+    }
+    if (urlNpsn) {
+      localStorage.setItem("PENDING_SCHOOL_NPSN", urlNpsn);
+      if (typeof ACTIVE_NPSN !== "undefined") {
+        ACTIVE_NPSN = urlNpsn;
+      }
+    }
+
+    applySchoolIdentityToUI();
+    openSchoolPinModal(urlNpsn);
+    return false;
   }
 
   if (urlPin && navigator.onLine) {
@@ -399,12 +461,10 @@ async function promptDirectSchoolLoginIfNeeded() {
     const inputEl = modal.querySelector("#input-school-pin-code");
     if (inputEl) inputEl.value = urlPin;
     await submitSchoolPinLogin();
-    if (getCurrentNpsn() || getCurrentSchoolId()) return true;
+    if (isSchoolPinVerifiedForSession()) return true;
   }
 
-  const existingNpsn = getCurrentNpsn();
-  const existingSchoolId = getCurrentSchoolId();
-  if (existingNpsn || existingSchoolId) {
+  if (isSchoolPinVerifiedForSession()) {
     applySchoolIdentityToUI();
     return true;
   }
@@ -436,7 +496,7 @@ async function loadSchoolSettingsFromServer(targetNpsn, targetSchoolId) {
         const key = String(row.kunci || "").trim();
         const val = String(row.nilai || "").trim();
         if ((row.npsn || row.sekolah_id) && (!getCurrentNpsn() || !getCurrentSchoolId())) {
-          setActiveSchoolSession(row.npsn || npsn, row.sekolah_id || schoolId, "");
+          setActiveSchoolSession(row.npsn || npsn, row.sekolah_id || schoolId, "", isSchoolPinVerifiedForSession());
         }
         if (key === "SCHOOL_NAME" && val) localStorage.setItem("SCHOOL_NAME", val);
         if (key === "ACADEMIC_YEAR") localStorage.setItem("ACADEMIC_YEAR", val || "2026/2027");
@@ -595,9 +655,7 @@ function renderMenuModalGrid() {
   const isAdmin = currentUserRole === "ADMIN";
 
   const items = [
-    { label: "Ibadah Siswa", icon: "fa-mosque", color: "emerald", action: "window.open('https://mengaji.smknegeri1wakatobi.sch.id', '_blank')", adminOnly: false },
-    { label: "Absensi Guru", icon: "fa-chalkboard-user", color: "blue", action: "window.open('https://s.id/AbsensiGuruSMKN1Wakatobi', '_blank')", adminOnly: false },
-    { label: "Unggah Kolektif", icon: "fa-file-excel", color: "emerald", action: "toggleView('upload-batch')", adminOnly: true },
+    { label: "Unggah Kolektif", icon: "fa-file-excel", color: "emerald", action: "toggleView('upload-batch')", adminOnly: false },
     { label: "Tambah Siswa", icon: "fa-user-plus", color: "teal", action: "toggleAddStudentModal()", adminOnly: true },
     { label: "Edit Data Siswa", icon: "fa-user-pen", color: "indigo", action: "toggleView('edit-students')", adminOnly: true },
     { label: "Atur Hari Libur", icon: "fa-calendar-day", color: "amber", action: "toggleView('hari-libur')", adminOnly: true },
@@ -835,7 +893,10 @@ async function processBatchUploadSiswa() {
 
   const npsn = getCurrentNpsn();
   const schoolId = getCurrentSchoolId();
-  if (!npsn) return alert("NPSN sekolah aktif belum ditemukan. Masukkan PIN Sekolah terlebih dahulu.");
+  if (!npsn || !isSchoolPinVerifiedForSession()) {
+    openSchoolPinModal();
+    return alert("NPSN sekolah aktif belum terkonfirmasi PIN. Masukkan PIN Sekolah terlebih dahulu.");
+  }
 
   const btn = document.getElementById("btn-process-upload-batch");
   btn.disabled = true;
@@ -1141,16 +1202,33 @@ function populateClassDropdowns() {
 }
 
 async function loadStudentsView() {
+  if (!isSchoolPinVerifiedForSession()) {
+    cachedStudents = [];
+    filterStudentsList();
+    renderClassSummaryBadges();
+    return;
+  }
+
   if (!db) await initDatabase();
   const tx = db.transaction("students", "readonly");
   tx.objectStore("students").getAll().onsuccess = async (e) => {
     const rawList = e.target.result || [];
-    cachedStudents = typeof isCorruptedStudentRecord === "function"
-      ? rawList.filter((s) => !isCorruptedStudentRecord(s))
-      : rawList;
+    const activeNpsn = getCurrentNpsn();
+    const activeSchoolId = getCurrentSchoolId();
+    const scopedList = rawList.filter((s) => {
+      const sNpsn = String((s && s.npsn) || "").trim();
+      const sSchoolId = String((s && (s.sekolah_id || s.school_id)) || "").trim();
+      if (activeNpsn && sNpsn) return sNpsn === activeNpsn;
+      if (activeSchoolId && sSchoolId) return sSchoolId === activeSchoolId;
+      return !activeNpsn && !activeSchoolId;
+    });
 
-    if (cachedStudents.length === 0 && navigator.onLine && (getCurrentNpsn() || getCurrentSchoolId())) {
-      await fetchAndStoreStudentsFromServer();
+    cachedStudents = typeof isCorruptedStudentRecord === "function"
+      ? scopedList.filter((s) => !isCorruptedStudentRecord(s))
+      : scopedList;
+
+    if (cachedStudents.length === 0 && navigator.onLine && (activeNpsn || activeSchoolId)) {
+      await fetchAndStoreStudentsFromServer(activeNpsn, activeSchoolId);
       return;
     }
 
@@ -1571,7 +1649,7 @@ async function saveSchoolSettings() {
   const npsn = getCurrentNpsn();
   const schoolId = getCurrentSchoolId();
 
-  if (!npsn) {
+  if (!npsn || !isSchoolPinVerifiedForSession()) {
     openSchoolPinModal();
     return alert("Silakan konfirmasi PIN sekolah terlebih dahulu!");
   }
@@ -1777,6 +1855,7 @@ setInterval(() => {
 }, 1000);
 
 window.addEventListener("online", () => {
+  if (!isSchoolPinVerifiedForSession()) return;
   syncQueueToGAS();
   if (typeof autoDownloadMasterStudents === "function") autoDownloadMasterStudents();
   fetchAndStoreStudentsFromServer();
@@ -1820,7 +1899,7 @@ window.onload = async () => {
     }
     await fetchAndStoreStudentsFromServer();
     await loadHariLiburFromServer();
-  } else if (!navigator.onLine) {
+  } else if (!navigator.onLine && hasSchoolSession) {
     loadLocalHistoryToMemory();
   }
 
