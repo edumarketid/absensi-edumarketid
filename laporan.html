@@ -134,14 +134,72 @@ const PORTAL_SB_URL = "https://dxajtfkjewarkcohnizt.supabase.co";
 const PORTAL_SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4YWp0ZmtqZXdhcmtjb2huaXp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MjM3MjYsImV4cCI6MjExMjI5OTcyNn0.2oRM49BZNiBCwbrdikXKusqzpr4grQOqR0RGB9B1uUM";
 const supabaseClient = window.supabase.createClient(PORTAL_SB_URL, PORTAL_SB_KEY);
 
-function resolveNpsn() {
+function resolveSchoolContext() {
   const params = new URLSearchParams(window.location.search);
-  const urlNpsn = (params.get("npsn") || "").trim();
+  const urlNpsn = String(params.get("npsn") || "").trim();
+  const urlSchoolId = String(params.get("sekolah_id") || params.get("school_id") || "").trim();
+
   if (urlNpsn) {
     localStorage.setItem("SCHOOL_NPSN", urlNpsn);
     localStorage.setItem("EDUMARKET_NPSN", urlNpsn);
   }
-  return (localStorage.getItem("SCHOOL_NPSN") || localStorage.getItem("EDUMARKET_NPSN") || "").trim();
+  if (urlSchoolId) {
+    localStorage.setItem("SCHOOL_ID", urlSchoolId);
+  }
+
+  const npsn = String(
+    urlNpsn ||
+    localStorage.getItem("SCHOOL_NPSN") ||
+    localStorage.getItem("EDUMARKET_NPSN") ||
+    ""
+  ).trim();
+
+  const schoolId = String(
+    urlSchoolId ||
+    localStorage.getItem("SCHOOL_ID") ||
+    localStorage.getItem("EDUMARKET_SCHOOL_ID") ||
+    ""
+  ).trim();
+
+  return { npsn, schoolId };
+}
+
+function isStudentActive(s) {
+  if (!s) return false;
+  if (s.active === false) return false;
+  const st = String(s.status || "").trim().toLowerCase();
+  if (st.includes("non") || st === "keluar" || st === "lulus" || st === "mutasi") {
+    return false;
+  }
+  return true;
+}
+
+async function fetchStudentsForSchool(npsn, schoolId) {
+  let rows = [];
+
+  if (npsn) {
+    const resByNpsn = await supabaseClient
+      .from("siswa")
+      .select("*")
+      .eq("npsn", npsn);
+    if (resByNpsn.error) throw resByNpsn.error;
+    if (Array.isArray(resByNpsn.data) && resByNpsn.data.length > 0) {
+      rows = resByNpsn.data;
+    }
+  }
+
+  if (rows.length === 0 && schoolId) {
+    const resBySchool = await supabaseClient
+      .from("siswa")
+      .select("*")
+      .eq("sekolah_id", schoolId);
+    if (resBySchool.error) throw resBySchool.error;
+    if (Array.isArray(resBySchool.data) && resBySchool.data.length > 0) {
+      rows = resBySchool.data;
+    }
+  }
+
+  return rows;
 }
 
 let logoData = "";
@@ -169,25 +227,16 @@ function today() {
   return `${y}-${m}-${day}`;
 }
 
-function isStudentActive(s) {
-  if (s.active !== undefined && s.active !== null) return Boolean(s.active);
-  const st = String(s.status || "Aktif").trim().toLowerCase();
-  return !st.includes("non");
-}
-
 async function loadSettings() {
-  const npsn = resolveNpsn();
-  if (!npsn) {
+  const { npsn, schoolId } = resolveSchoolContext();
+  if (!npsn && !schoolId) {
     el("statusSimpan").className = "status danger";
-    el("statusSimpan").textContent = "NPSN sekolah belum terbaca.";
+    el("statusSimpan").textContent = "NPSN / sekolah_id belum terbaca.";
     return;
   }
 
   try {
-    const { data: stdData } = await supabaseClient
-      .from("siswa")
-      .select("id, id_siswa, nisn, nama_lengkap, nama, kelas, status, active, npsn")
-      .eq("npsn", npsn);
+    const stdData = await fetchStudentsForSchool(npsn, schoolId);
 
     allStudentsList = (stdData || [])
       .map((s) => ({
@@ -203,17 +252,19 @@ async function loadSettings() {
     const classes = [...new Set(allStudentsList.map((std) => std.kelas))].filter(Boolean).sort((a, b) => a.localeCompare(b, "id"));
     fill("kelas", classes, "Semua Kelas");
 
-    const { data: cfgData } = await supabaseClient
-      .from("pengaturan")
-      .select("kunci, nilai")
-      .eq("npsn", npsn);
+    let cfgData = [];
+    if (npsn) {
+      const resCfg = await supabaseClient.from("pengaturan").select("kunci, nilai").eq("npsn", npsn);
+      if (!resCfg.error && Array.isArray(resCfg.data)) cfgData = resCfg.data;
+    } else if (schoolId) {
+      const resCfgId = await supabaseClient.from("pengaturan").select("kunci, nilai").eq("sekolah_id", schoolId);
+      if (!resCfgId.error && Array.isArray(resCfgId.data)) cfgData = resCfgId.data;
+    }
 
     const s = {};
-    if (cfgData) {
-      cfgData.forEach((item) => {
-        s[item.kunci] = item.nilai;
-      });
-    }
+    cfgData.forEach((item) => {
+      s[item.kunci] = item.nilai;
+    });
 
     const schoolName = s.SCHOOL_NAME || localStorage.getItem("SCHOOL_NAME") || "";
     const principalName = s.PRINCIPAL_NAME || localStorage.getItem("PRINCIPAL_NAME") || "";
@@ -226,18 +277,23 @@ async function loadSettings() {
     el("nipKepala").value = principalNip;
     el("tempatTtd").value = tempatTtd;
 
-    const localKop = localStorage.getItem(`LOCAL_LOGO_KOP_${npsn}`) || localStorage.getItem("LOCAL_LOGO_KOP");
+    const folderKey = npsn || schoolId;
+    const localKop = localStorage.getItem(`LOCAL_LOGO_KOP_${folderKey}`) || localStorage.getItem("LOCAL_LOGO_KOP");
     if (localKop) {
       logoData = localKop;
-    } else {
-      const { data: kopData } = supabaseClient.storage.from("media-sekolah").getPublicUrl(`${npsn}/kop_sekolah.png`);
+    } else if (folderKey) {
+      const { data: kopData } = supabaseClient.storage.from("media-sekolah").getPublicUrl(`${folderKey}/kop_sekolah.png`);
       logoData = kopData ? kopData.publicUrl : "";
     }
 
     showLogo(logoData);
     renderIdentity({ namaKepala: principalName, nipKepala: principalNip });
+    el("statusSimpan").className = "status success";
+    el("statusSimpan").textContent = `Terhubung: ${allStudentsList.length} siswa aktif terbaca.`;
   } catch (e) {
     console.error("Gagal memuat pengaturan:", e);
+    el("statusSimpan").className = "status danger";
+    el("statusSimpan").textContent = "Gagal memuat data: " + e.message;
   }
 
   el("tanggal").value = today();
@@ -254,7 +310,8 @@ function fill(id, a, first) {
 }
 
 el("logoFile").addEventListener("change", function () {
-  const npsn = resolveNpsn();
+  const { npsn, schoolId } = resolveSchoolContext();
+  const folderKey = npsn || schoolId;
   const f = this.files && this.files[0];
   if (!f) return;
   if (f.size > 2000000) {
@@ -266,7 +323,7 @@ el("logoFile").addEventListener("change", function () {
   const rd = new FileReader();
   rd.onload = () => {
     logoData = rd.result;
-    if (npsn) localStorage.setItem(`LOCAL_LOGO_KOP_${npsn}`, rd.result);
+    if (folderKey) localStorage.setItem(`LOCAL_LOGO_KOP_${folderKey}`, rd.result);
     showLogo(logoData);
   };
   rd.readAsDataURL(f);
@@ -278,10 +335,10 @@ function showLogo(src) {
 }
 
 async function simpanPengaturan() {
-  const npsn = resolveNpsn();
-  if (!npsn) {
+  const { npsn, schoolId } = resolveSchoolContext();
+  if (!npsn && !schoolId) {
     el("statusSimpan").className = "status danger";
-    el("statusSimpan").textContent = "NPSN sekolah belum terbaca.";
+    el("statusSimpan").textContent = "NPSN / sekolah_id belum terbaca.";
     return;
   }
 
@@ -295,10 +352,10 @@ async function simpanPengaturan() {
 
   try {
     const settingsArray = [
-      { npsn, kunci: "SCHOOL_NAME", nilai: schoolName },
-      { npsn, kunci: "PRINCIPAL_NAME", nilai: principalName },
-      { npsn, kunci: "PRINCIPAL_NIP", nilai: principalNip },
-      { npsn, kunci: "TEMPAT_TTD", nilai: tempatTtd }
+      { npsn, sekolah_id: schoolId || null, kunci: "SCHOOL_NAME", nilai: schoolName },
+      { npsn, sekolah_id: schoolId || null, kunci: "PRINCIPAL_NAME", nilai: principalName },
+      { npsn, sekolah_id: schoolId || null, kunci: "PRINCIPAL_NIP", nilai: principalNip },
+      { npsn, sekolah_id: schoolId || null, kunci: "TEMPAT_TTD", nilai: tempatTtd }
     ];
 
     const { error: cfgErr } = await supabaseClient
@@ -311,11 +368,12 @@ async function simpanPengaturan() {
     localStorage.setItem("PRINCIPAL_NIP", principalNip);
     localStorage.setItem("TEMPAT_TTD", tempatTtd);
 
-    if (logoFileObj) {
+    const folderKey = npsn || schoolId;
+    if (logoFileObj && folderKey) {
       try {
         await supabaseClient.storage
           .from("media-sekolah")
-          .upload(`${npsn}/kop_sekolah.png`, logoFileObj, { upsert: true });
+          .upload(`${folderKey}/kop_sekolah.png`, logoFileObj, { upsert: true });
       } catch (err) {}
     }
 
@@ -346,9 +404,9 @@ function pilihJenis(j) {
 }
 
 async function buatLaporan() {
-  const npsn = resolveNpsn();
-  if (!npsn) {
-    alert("NPSN sekolah belum terbaca.");
+  const { npsn, schoolId } = resolveSchoolContext();
+  if (!npsn && !schoolId) {
+    alert("NPSN / sekolah_id belum terbaca.");
     return;
   }
 
@@ -356,6 +414,20 @@ async function buatLaporan() {
   const selectedClass = el("kelas").value;
 
   try {
+    if (allStudentsList.length === 0) {
+      const stdData = await fetchStudentsForSchool(npsn, schoolId);
+      allStudentsList = (stdData || [])
+        .map((s) => ({
+          id_siswa: String(s.id_siswa || s.id || "").trim(),
+          nama: String(s.nama_lengkap || s.nama || "").trim(),
+          nisn: s.nisn || "-",
+          kelas: s.kelas || "",
+          active: isStudentActive(s)
+        }))
+        .filter((s) => s.active && s.id_siswa && s.nama)
+        .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+    }
+
     let startDate = "", endDate = "", periodeLabel = "";
     const yearVal = el("tahun").value || String(new Date().getFullYear());
 
@@ -394,9 +466,10 @@ async function buatLaporan() {
     let query = supabaseClient
       .from("absensi_harian")
       .select("tanggal, id_siswa, siswa_id, kelas, jam_pagi, status_pagi, jam_siang, status_siang, status_akhir, status_kehadiran")
-      .eq("npsn", npsn)
       .gte("tanggal", startDate)
       .lte("tanggal", endDate);
+
+    query = npsn ? query.eq("npsn", npsn) : query.eq("sekolah_id", schoolId);
 
     if (selectedClass) {
       query = query.eq("kelas", selectedClass);
