@@ -6,6 +6,23 @@ function bukaHalamanCetakQR() {
   window.open("./kartuqrcode.html", "_blank");
 }
 
+function computeAutoAcademicPeriod(dateObj = new Date()) {
+  const dt = dateObj instanceof Date && !isNaN(dateObj.getTime()) ? dateObj : new Date();
+  const year = dt.getFullYear();
+  const monthIndex = dt.getMonth(); // 0 = Jan, ..., 6 = Jul, ..., 11 = Des
+
+  if (monthIndex >= 6) {
+    return {
+      academicYear: `${year}/${year + 1}`,
+      semester: "Ganjil"
+    };
+  }
+  return {
+    academicYear: `${year - 1}/${year}`,
+    semester: "Genap"
+  };
+}
+
 function getExpectedNpsnFromUrlOrPending() {
   const params = new URLSearchParams(window.location.search);
   const fromUrl = String(params.get("npsn") || "").trim();
@@ -114,34 +131,110 @@ function findSchoolNameInputElement() {
   );
 }
 
+function findYearInputElement() {
+  return (
+    document.getElementById("input-academic-year") ||
+    document.getElementById("setting-academic-year") ||
+    document.getElementById("tahun-ajaran-input")
+  );
+}
+
+function findPrincipalNameInputElement() {
+  return (
+    document.getElementById("input-principal-name") ||
+    document.getElementById("setting-principal-name") ||
+    document.getElementById("nama-kepsek-input")
+  );
+}
+
+function findPrincipalNipInputElement() {
+  return (
+    document.getElementById("input-principal-nip") ||
+    document.getElementById("setting-principal-nip") ||
+    document.getElementById("nip-kepsek-input")
+  );
+}
+
+function ensureIdentityExtraControls() {
+  const nipInput = findPrincipalNipInputElement();
+  const yearInput = findYearInputElement();
+  let semInput = document.getElementById("input-semester") || document.getElementById("setting-semester");
+  let pltToggle = document.getElementById("input-kepsek-plt") || document.getElementById("setting-kepsek-plt");
+
+  if (yearInput) {
+    yearInput.readOnly = true;
+    yearInput.classList.add("bg-slate-100", "cursor-not-allowed");
+  }
+
+  if (nipInput && (!semInput || !pltToggle)) {
+    const anchor = nipInput.closest(".mb-3, .mb-4, .space-y-3, .space-y-2, div") || nipInput.parentElement;
+    if (anchor && anchor.parentElement) {
+      if (!semInput) {
+        const semBox = document.createElement("div");
+        semBox.id = "wrap-input-semester";
+        semBox.className = "mt-3";
+        semBox.innerHTML = `
+          <label for="input-semester" class="block text-xs font-bold text-gray-700 mb-1">Semester <span class="text-[10px] font-normal text-emerald-700">(Otomatis sesuai kalender)</span></label>
+          <select id="input-semester" disabled class="w-full px-3.5 py-2.5 bg-slate-100 border border-gray-300 rounded-xl text-xs font-bold text-gray-800 cursor-not-allowed">
+            <option value="Ganjil">Ganjil</option>
+            <option value="Genap">Genap</option>
+          </select>
+        `;
+        anchor.insertAdjacentElement("afterend", semBox);
+        semInput = document.getElementById("input-semester");
+      }
+
+      if (!pltToggle) {
+        const pltBox = document.createElement("div");
+        pltBox.id = "wrap-input-kepsek-plt";
+        pltBox.className = "mt-3 p-3 bg-amber-50/70 border border-amber-200 rounded-xl flex items-center justify-between gap-3";
+        pltBox.innerHTML = `
+          <div>
+            <span class="block text-xs font-bold text-gray-800">Status Plt. Kepala Sekolah</span>
+            <span class="block text-[10px] text-gray-600">Aktifkan jika kepala sekolah masih berstatus Plt. pada cetak laporan</span>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+            <input type="checkbox" id="input-kepsek-plt" class="sr-only peer">
+            <div class="w-10 h-5 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-600"></div>
+          </label>
+        `;
+        const targetAfter = document.getElementById("wrap-input-semester") || anchor;
+        targetAfter.insertAdjacentElement("afterend", pltBox);
+        pltToggle = document.getElementById("input-kepsek-plt");
+      }
+    }
+  }
+
+  return { semInput, pltToggle };
+}
+
 function applySchoolIdentityToUI() {
+  const { semInput, pltToggle } = ensureIdentityExtraControls();
+  const autoPeriod = computeAutoAcademicPeriod(new Date());
   const npsn = getCurrentNpsn();
   const schoolName = (localStorage.getItem("SCHOOL_NAME") || "").trim();
-  const academicYear = (localStorage.getItem("ACADEMIC_YEAR") || "2026/2027").trim();
+  const academicYear = autoPeriod.academicYear;
+  const semesterVal = autoPeriod.semester;
   const principalName = (localStorage.getItem("PRINCIPAL_NAME") || "").trim();
   const principalNip = (localStorage.getItem("PRINCIPAL_NIP") || "").trim();
+  const isPlt = localStorage.getItem("IS_PLT_KEPSEK") === "true";
   const pinVerified = isSchoolPinVerifiedForSession();
+
+  localStorage.setItem("ACADEMIC_YEAR", academicYear);
+  localStorage.setItem("SEMESTER", semesterVal);
 
   const headerEl = findSchoolHeaderElement();
   const nameInput = findSchoolNameInputElement();
-  const yearInput =
-    document.getElementById("input-academic-year") ||
-    document.getElementById("setting-academic-year") ||
-    document.getElementById("tahun-ajaran-input");
-  const princInput =
-    document.getElementById("input-principal-name") ||
-    document.getElementById("setting-principal-name") ||
-    document.getElementById("nama-kepsek-input");
-  const nipInput =
-    document.getElementById("input-principal-nip") ||
-    document.getElementById("setting-principal-nip") ||
-    document.getElementById("nip-kepsek-input");
+  const yearInput = findYearInputElement();
+  const princInput = findPrincipalNameInputElement();
+  const nipInput = findPrincipalNipInputElement();
 
   if (headerEl) {
+    const periodLabel = `${academicYear} • ${semesterVal}`;
     if (pinVerified && schoolName) {
-      headerEl.innerText = `${schoolName} (${academicYear})`;
+      headerEl.innerText = `${schoolName} (${periodLabel})`;
     } else if (pinVerified && npsn) {
-      headerEl.innerText = `NPSN ${npsn} (${academicYear})`;
+      headerEl.innerText = `NPSN ${npsn} (${periodLabel})`;
     } else {
       headerEl.innerText = "Input PIN Sekolah";
     }
@@ -149,8 +242,13 @@ function applySchoolIdentityToUI() {
 
   if (nameInput) nameInput.value = pinVerified ? (schoolName || (npsn ? `NPSN ${npsn}` : "")) : "";
   if (yearInput) yearInput.value = academicYear;
+  if (semInput) {
+    semInput.value = semesterVal;
+    semInput.disabled = true;
+  }
   if (princInput) princInput.value = principalName;
   if (nipInput) nipInput.value = principalNip;
+  if (pltToggle) pltToggle.checked = isPlt;
 }
 
 function setPinModalFeedback(message, isError) {
@@ -383,6 +481,13 @@ async function submitSchoolPinLogin() {
     }
 
     const resolvedName = String(data.nama_sekolah || "").trim();
+    if (data.nama_kepsek || data.kepala_sekolah) {
+      localStorage.setItem("PRINCIPAL_NAME", String(data.nama_kepsek || data.kepala_sekolah).trim());
+    }
+    if (data.nip_kepsek || data.nip) {
+      localStorage.setItem("PRINCIPAL_NIP", String(data.nip_kepsek || data.nip).trim());
+    }
+
     setActiveSchoolSession(resolvedNpsn, data.sekolah_id, resolvedName, true);
     applySchoolIdentityToUI();
 
@@ -524,16 +629,22 @@ async function loadSchoolSettingsFromServer(targetNpsn, targetSchoolId) {
           setActiveSchoolSession(row.npsn || npsn, row.sekolah_id || schoolId, "", isSchoolPinVerifiedForSession());
         }
         if (key === "SCHOOL_NAME" && val) localStorage.setItem("SCHOOL_NAME", val);
-        if (key === "ACADEMIC_YEAR") localStorage.setItem("ACADEMIC_YEAR", val || "2026/2027");
         if (key === "PRINCIPAL_NAME") localStorage.setItem("PRINCIPAL_NAME", val);
         if (key === "PRINCIPAL_NIP") localStorage.setItem("PRINCIPAL_NIP", val);
+        if (key === "IS_PLT_KEPSEK") {
+          localStorage.setItem("IS_PLT_KEPSEK", String(val.toLowerCase() === "true" || val === "1"));
+        }
       });
-      applySchoolIdentityToUI();
     }
+
+    const autoPeriod = computeAutoAcademicPeriod(new Date());
+    localStorage.setItem("ACADEMIC_YEAR", autoPeriod.academicYear);
+    localStorage.setItem("SEMESTER", autoPeriod.semester);
+    applySchoolIdentityToUI();
 
     await loadPengaturanWaktuFromServer(npsn, schoolId);
   } catch (e) {
-    // Gunakan data lokal jika gagal mengambil dari server
+    applySchoolIdentityToUI();
   }
 }
 
@@ -1792,11 +1903,18 @@ async function saveHariLiburNew() {
 }
 
 async function saveSchoolSettings() {
+  const { pltToggle } = ensureIdentityExtraControls();
+  const autoPeriod = computeAutoAcademicPeriod(new Date());
   const nameInput = findSchoolNameInputElement();
+  const princInput = findPrincipalNameInputElement();
+  const nipInput = findPrincipalNipInputElement();
+
   const schoolName = String((nameInput && nameInput.value) || "").trim();
-  const academicYear = String((document.getElementById("input-academic-year")?.value) || "2026/2027").trim() || "2026/2027";
-  const principalName = String((document.getElementById("input-principal-name")?.value) || "").trim();
-  const principalNip = String((document.getElementById("input-principal-nip")?.value) || "").trim();
+  const academicYear = autoPeriod.academicYear;
+  const semesterVal = autoPeriod.semester;
+  const principalName = String((princInput && princInput.value) || "").trim();
+  const principalNip = String((nipInput && nipInput.value) || "").trim();
+  const isPlt = Boolean(pltToggle && pltToggle.checked);
   const npsn = getCurrentNpsn();
   const schoolId = getCurrentSchoolId();
 
@@ -1809,8 +1927,10 @@ async function saveSchoolSettings() {
 
   localStorage.setItem("SCHOOL_NAME", schoolName);
   localStorage.setItem("ACADEMIC_YEAR", academicYear);
+  localStorage.setItem("SEMESTER", semesterVal);
   localStorage.setItem("PRINCIPAL_NAME", principalName);
   localStorage.setItem("PRINCIPAL_NIP", principalNip);
+  localStorage.setItem("IS_PLT_KEPSEK", String(isPlt));
   applySchoolIdentityToUI();
 
   if (navigator.onLine && npsn) {
@@ -1818,8 +1938,10 @@ async function saveSchoolSettings() {
       const schoolSettingsArray = [
         buildSiswaPayload({ npsn, kunci: "SCHOOL_NAME", nilai: schoolName }, schoolId),
         buildSiswaPayload({ npsn, kunci: "ACADEMIC_YEAR", nilai: academicYear }, schoolId),
+        buildSiswaPayload({ npsn, kunci: "SEMESTER", nilai: semesterVal }, schoolId),
         buildSiswaPayload({ npsn, kunci: "PRINCIPAL_NAME", nilai: principalName }, schoolId),
-        buildSiswaPayload({ npsn, kunci: "PRINCIPAL_NIP", nilai: principalNip }, schoolId)
+        buildSiswaPayload({ npsn, kunci: "PRINCIPAL_NIP", nilai: principalNip }, schoolId),
+        buildSiswaPayload({ npsn, kunci: "IS_PLT_KEPSEK", nilai: String(isPlt) }, schoolId)
       ];
       const { error } = await supabaseClient
         .from("pengaturan")
@@ -2016,6 +2138,7 @@ window.addEventListener("online", () => {
 
 window.addEventListener("DOMContentLoaded", () => {
   ensureSchoolPinModal();
+  ensureIdentityExtraControls();
   applySchoolIdentityToUI();
 });
 
@@ -2025,6 +2148,7 @@ window.onload = async () => {
   updateRoleUI();
 
   ensureSchoolPinModal();
+  ensureIdentityExtraControls();
   applySchoolIdentityToUI();
 
   const d = new Date();
