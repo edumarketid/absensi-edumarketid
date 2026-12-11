@@ -30,6 +30,15 @@ async function resolveSchoolProfileByNpsn() {
   };
 }
 
+function normalizeStatusKehadiranCheck(rawStatus) {
+  const clean = String(rawStatus || "").trim().toLowerCase();
+  if (clean === "terlambat" || clean === "telat") return "Terlambat";
+  if (clean === "izin" || clean === "i") return "Izin";
+  if (clean === "sakit" || clean === "s") return "Sakit";
+  if (clean === "alpha" || clean === "alpa" || clean === "a") return "Alpha";
+  return "Hadir";
+}
+
 async function autoDownloadMasterStudents(targetDateStr) {
   if (!navigator.onLine) {
     if (typeof loadLocalHistoryToMemory === "function") loadLocalHistoryToMemory();
@@ -255,29 +264,40 @@ async function syncQueueToGAS() {
   }
 
   try {
-    const payload = queueData.map((q) => {
-      const npsnItem = q.npsn || schoolCtx.npsn;
-      const statusVal = q.status_akhir || q.status_presensi || "HADIR";
-      return {
-        log_id: `${npsnItem}_${q.tanggal}_${q.id_siswa}`,
-        npsn: npsnItem,
-        sekolah_id: q.sekolah_id || schoolCtx.sekolahId || null,
-        tanggal: q.tanggal,
-        id_siswa: q.id_siswa,
-        nama: q.nama || "",
-        kelas: q.kelas || "",
-        jam_pagi: q.jam_pagi || (q.sesi === "PAGI" ? q.jam : null),
-        status_pagi: q.status_pagi || (q.sesi === "PAGI" ? q.status_presensi : null),
-        jam_siang: q.jam_siang || (q.sesi === "SIANG" ? q.jam : null),
-        status_siang: q.status_siang || (q.sesi === "SIANG" ? q.status_presensi : null),
-        status_akhir: statusVal,
-        status_kehadiran: statusVal
-      };
-    });
+    const payload = queueData
+      .map((q) => {
+        const npsnItem = String(q.npsn || schoolCtx.npsn || "").trim();
+        const idSiswaItem = String(q.id_siswa || "").trim();
+        const tglItem = formatCleanDateLocal(q.tanggal);
+        if (!npsnItem || !idSiswaItem || !tglItem) return null;
+
+        const statusVal = String(q.status_akhir || q.status_presensi || "HADIR").toUpperCase();
+        return {
+          log_id: `${npsnItem}_${tglItem}_${idSiswaItem}`,
+          npsn: npsnItem,
+          sekolah_id: q.sekolah_id || schoolCtx.sekolahId || null,
+          tanggal: tglItem,
+          id_siswa: idSiswaItem,
+          nama: q.nama || "",
+          kelas: q.kelas || "",
+          jam_pagi: q.jam_pagi || (q.sesi === "PAGI" ? q.jam : null),
+          status_pagi: q.status_pagi || (q.sesi === "PAGI" ? q.status_presensi : null),
+          jam_siang: q.jam_siang || (q.sesi === "SIANG" ? q.jam : null),
+          status_siang: q.status_siang || (q.sesi === "SIANG" ? q.status_presensi : null),
+          status_akhir: statusVal,
+          status_kehadiran: normalizeStatusKehadiranCheck(statusVal)
+        };
+      })
+      .filter(Boolean);
+
+    if (payload.length === 0) {
+      alert("Data antrean tidak memiliki NPSN, ID Siswa, atau Tanggal yang valid.");
+      return;
+    }
 
     const { error } = await supabaseClient
       .from("absensi_harian")
-      .upsert(payload, { onConflict: "log_id" });
+      .upsert(payload, { onConflict: "npsn,id_siswa,tanggal" });
 
     if (!error) {
       const tx = db.transaction("attendance_queue", "readwrite");
