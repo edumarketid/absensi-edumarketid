@@ -1,9 +1,11 @@
-const CACHE_NAME = "absensi-app-cache-v2.68";
+const CACHE_NAME = "absensi-app-cache-v2.69";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
   "./laporan.html",
   "./kartuqrcode.html",
+  "./manifest.json",
+  "./icon-sekolah.png",
   "./css/styles.css",
   "./js/config.js",
   "./js/utils.js",
@@ -13,63 +15,79 @@ const STATIC_ASSETS = [
   "./js/scanner.js",
   "./js/monitoring.js",
   "./js/app.js",
-  "[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)",
-  "[https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css](https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css)",
-  "[https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js](https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js)",
-  "[https://cdn.jsdelivr.net/npm/chart.js](https://cdn.jsdelivr.net/npm/chart.js)",
-  "[https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js](https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js)"
+  "https://cdn.tailwindcss.com",
+  "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css",
+  "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js",
+  "https://cdn.jsdelivr.net/npm/chart.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
 ];
 
-self.addEventListener("install", (e) => {
+self.addEventListener("install", (event) => {
   self.skipWaiting();
-  e.waitUntil(
+  event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      const cachePromises = STATIC_ASSETS.map((url) => {
-        return fetch(url).then((res) => {
-          if (res.status === 200 || res.type === "opaque") {
-            return cache.put(url, res);
-          }
-        }).catch((err) => console.log("Fail caching ", url, err));
-      });
-      return Promise.all(cachePromises);
+      return Promise.all(
+        STATIC_ASSETS.map((url) =>
+          fetch(url)
+            .then((res) => {
+              if (res.ok || res.type === "opaque") {
+                return cache.put(url, res);
+              }
+            })
+            .catch((err) => console.log("Gagal cache aset:", url, err))
+        )
+      );
     })
   );
 });
 
-self.addEventListener("activate", (e) => {
-  e.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener("fetch", (e) => {
-  if (e.request.url.includes("supabase.co") || e.request.url.includes("script.google.com")) {
+self.addEventListener("fetch", (event) => {
+  const url = event.request.url;
+  if (url.includes("supabase.co") || url.includes("script.google.com")) {
     return;
   }
-  e.respondWith(
-    caches.match(e.request).then((cachedResponse) => {
+
+  event.respondWith(
+    caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse;
       }
-      return fetch(e.request).then((networkResponse) => {
-        if (e.request.method === "GET") {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(e.request, responseToCache);
-          });
-        }
-        return networkResponse;
-      }).catch(() => {
-        return caches.match("./index.html");
-      });
+
+      return fetch(event.request)
+        .then((networkResponse) => {
+          if (
+            event.request.method === "GET" &&
+            networkResponse &&
+            networkResponse.status === 200
+          ) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          if (event.request.mode === "navigate") {
+            return caches.match("./index.html");
+          }
+          return new Response("", { status: 504, statusText: "Offline" });
+        });
     })
   );
 });
