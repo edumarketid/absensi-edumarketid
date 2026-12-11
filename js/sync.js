@@ -39,6 +39,66 @@ function normalizeStatusKehadiranCheck(rawStatus) {
   return "Hadir";
 }
 
+async function resolveSiswaUuidMapForSync(npsn, schoolId, queueData) {
+  const map = new Map();
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  const registerKeys = (row, uuidVal) => {
+    const cleanUuid = String(uuidVal || "").trim();
+    if (!cleanUuid || !uuidRegex.test(cleanUuid)) return;
+    [row.id_siswa, row.kode_qr, row.qr_code_key, row.nisn, row.nipd, row.nis].forEach((k) => {
+      const key = String(k || "").trim();
+      if (key && !map.has(key)) {
+        map.set(key, cleanUuid);
+      }
+    });
+  };
+
+  if (typeof cachedStudents !== "undefined" && Array.isArray(cachedStudents)) {
+    cachedStudents.forEach((st) => {
+      if (!st) return;
+      registerKeys(st, st.db_id || st.siswa_id || st.uuid || st.id);
+    });
+  }
+
+  if (typeof db !== "undefined" && db) {
+    try {
+      const localStudents = await new Promise((resolve) => {
+        const tx = db.transaction("students", "readonly");
+        tx.objectStore("students").getAll().onsuccess = (e) => resolve(e.target.result || []);
+      });
+      localStudents.forEach((st) => {
+        if (!st) return;
+        registerKeys(st, st.db_id || st.siswa_id || st.uuid || st.id);
+      });
+    } catch (_) {}
+  }
+
+  if (typeof supabaseClient !== "undefined" && supabaseClient) {
+    try {
+      let q = supabaseClient
+        .from("siswa")
+        .select("id, id_siswa, kode_qr, qr_code_key, nisn, nipd, nis, npsn, sekolah_id");
+      if (schoolId) q = q.eq("sekolah_id", schoolId);
+      else if (npsn) q = q.eq("npsn", npsn);
+
+      const { data, error } = await q;
+      if (!error && Array.isArray(data)) {
+        data.forEach((row) => registerKeys(row, row.id));
+      }
+    } catch (_) {}
+  }
+
+  (queueData || []).forEach((q) => {
+    if (q && q.siswa_id && uuidRegex.test(String(q.siswa_id).trim())) {
+      const k = String(q.id_siswa || "").trim();
+      if (k && !map.has(k)) map.set(k, String(q.siswa_id).trim());
+    }
+  });
+
+  return map;
+}
+
 async function autoDownloadMasterStudents(targetDateStr) {
   if (!navigator.onLine) {
     if (typeof loadLocalHistoryToMemory === "function") loadLocalHistoryToMemory();
@@ -258,24 +318,47 @@ async function syncQueueToGAS() {
   }
 
   const schoolCtx = await resolveSchoolProfileByNpsn();
-  if (!schoolCtx.npsn) {
+  if (!schoolCtx.npsn && !schoolCtx.sekolahId) {
     alert("NPSN sekolah aktif belum terbaca. Buka aplikasi dari Portal Sekolah atau lengkapi NPSN.");
     return;
   }
 
   try {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const siswaUuidMap = await resolveSiswaUuidMapForSync(schoolCtx.npsn, schoolCtx.sekolahId, queueData);
+
+    let skippedNoUuid = 0;
+    const syncedQueueIds = [];
+
     const payload = queueData
       .map((q) => {
         const npsnItem = String(q.npsn || schoolCtx.npsn || "").trim();
-        const idSiswaItem = String(q.id_siswa || "").trim();
+        const idSiswaItem = String(q.id_siswa || q.kode_qr || "").trim();
         const tglItem = formatCleanDateLocal(q.tanggal);
-        if (!npsnItem || !idSiswaItem || !tglItem) return null;
+        if (!idSiswaItem || !tglItem) return null;
+
+        const resolvedSchoolId = String(q.sekolah_id || schoolCtx.sekolahId || "").trim();
+        const candidateUuid = String(
+          q.siswa_id ||
+          siswaUuidMap.get(idSiswaItem) ||
+          siswaUuidMap.get(String(q.kode_qr || "").trim()) ||
+          siswaUuidMap.get(String(q.nisn || "").trim()) ||
+          ""
+        ).trim();
+
+        if (!resolvedSchoolId || !candidateUuid || !uuidRegex.test(candidateUuid)) {
+          skippedNoUuid += 1;
+          return null;
+        }
 
         const statusVal = String(q.status_akhir || q.status_presensi || "HADIR").toUpperCase();
+        syncedQueueIds.push(q.queue_id);
+
         return {
-          log_id: `${npsnItem}_${tglItem}_${idSiswaItem}`,
-          npsn: npsnItem,
-          sekolah_id: q.sekolah_id || schoolCtx.sekolahId || null,
+          log_id: `${npsnItem || resolvedSchoolId}_${tglItem}_${idSiswaItem}`,
+          npsn: npsnItem || null,
+          sekolah_id: resolvedSchoolId,
+          siswa_id: candidateUuid,
           tanggal: tglItem,
           id_siswa: idSiswaItem,
           nama: q.nama || "",
@@ -291,22 +374,27 @@ async function syncQueueToGAS() {
       .filter(Boolean);
 
     if (payload.length === 0) {
-      alert("Data antrean tidak memiliki NPSN, ID Siswa, atau Tanggal yang valid.");
+      alert("Data siswa pada antrean belum cocok dengan UUID tabel siswa di Server. Pastikan data siswa sudah tersinkron ke Server.");
       return;
     }
 
     const { error } = await supabaseClient
       .from("absensi_harian")
-      .upsert(payload, { onConflict: "npsn,id_siswa,tanggal" });
+      .upsert(payload, { onConflict: "sekolah_id,siswa_id,tanggal" });
 
     if (!error) {
       const tx = db.transaction("attendance_queue", "readwrite");
       const store = tx.objectStore("attendance_queue");
-      queueData.forEach((q) => store.delete(q.queue_id));
+      syncedQueueIds.forEach((qid) => store.delete(qid));
 
       tx.oncomplete = () => {
         updateQueueCountUI();
-        if (infoEl) infoEl.innerText = "Berhasil terkirim ke Server!";
+        if (infoEl) {
+          infoEl.innerText =
+            skippedNoUuid > 0
+              ? `Terkirim ${payload.length} data (${skippedNoUuid} menunggu sinkron siswa).`
+              : "Berhasil terkirim ke Server!";
+        }
       };
     } else {
       console.error("Server Error:", error);
@@ -318,3 +406,4 @@ async function syncQueueToGAS() {
     alert("Terjadi kesalahan saat pengiriman data.");
   }
 }
+```[cite: 6]
