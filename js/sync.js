@@ -39,6 +39,14 @@ function normalizeStatusKehadiranCheck(rawStatus) {
   return "Hadir";
 }
 
+function normalizePhoneForSync(rawPhone) {
+  let digits = String(rawPhone ?? "").replace(/\.0$/, "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+  else if (digits.startsWith("8")) digits = "62" + digits;
+  return digits.length >= 10 ? digits : "";
+}
+
 async function resolveSiswaUuidMapForSync(npsn, schoolId, queueData) {
   const map = new Map();
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -125,7 +133,7 @@ async function autoDownloadMasterStudents(targetDateStr) {
     // Hemat kuota: pilih kolom spesifik & filter langsung berdasarkan npsn aktif
     const { data: studentsData } = await supabaseClient
       .from("siswa")
-      .select("id, id_siswa, nisn, nama_lengkap, nama, kelas, ttl, status, active, npsn")
+      .select("id, id_siswa, nisn, nama_lengkap, nama, kelas, ttl, no_hp, dapodik_data, status, active, npsn")
       .eq("npsn", schoolCtx.npsn);
 
     const { data: allAttendanceData } = await supabaseClient
@@ -201,6 +209,9 @@ async function autoDownloadMasterStudents(targetDateStr) {
           const namaVal = s.nama_lengkap || s.nama || "";
           const kelasVal = s.kelas || "";
           const ttlVal = s.ttl || "-";
+          const dapodikObj = s.dapodik_data && typeof s.dapodik_data === "object" ? s.dapodik_data : {};
+          const rawHp = s.no_hp || dapodikObj["HP"] || dapodikObj["Telepon"] || "";
+          const cleanHp = normalizePhoneForSync(rawHp);
           const statusVal = s.status;
           let activeBool = true;
 
@@ -218,6 +229,8 @@ async function autoDownloadMasterStudents(targetDateStr) {
             nama: String(namaVal).trim(),
             kelas: String(kelasVal).trim(),
             ttl: String(ttlVal).trim(),
+            no_hp: cleanHp,
+            dapodik_data: dapodikObj,
             active: activeBool
           };
         })
@@ -406,4 +419,3 @@ async function syncQueueToGAS() {
     alert("Terjadi kesalahan saat pengiriman data.");
   }
 }
-```[cite: 6]
