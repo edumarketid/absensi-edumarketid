@@ -934,6 +934,150 @@ function refreshRealtimeSessionUI() {
   autoDetectOrSyncSessionMode(activeTimeStr, activeDateObj);
 }
 
+function normalizeDapodikPhoneDigits(rawVal) {
+  let digits = String(rawVal ?? "").replace(/\.0$/, "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+  else if (digits.startsWith("8")) digits = "62" + digits;
+  return digits.length >= 10 ? digits : "";
+}
+
+function buildDapodikHeadersList(headerRow = [], subHeaderRow = []) {
+  let lastGroup = "";
+  return headerRow.map((h, idx) => {
+    const mainTitle = String(h ?? "").replace(/\r?\n/g, " ").trim();
+    const subTitle = String((subHeaderRow && subHeaderRow[idx]) ?? "").replace(/\r?\n/g, " ").trim();
+    const isUnnamed = !mainTitle || /^unnamed:\s*\d+$/i.test(mainTitle);
+
+    if (!isUnnamed && subTitle) {
+      lastGroup = mainTitle;
+      return `${mainTitle} - ${subTitle}`;
+    }
+    if (isUnnamed && subTitle && lastGroup) {
+      return `${lastGroup} - ${subTitle}`;
+    }
+    if (!isUnnamed) {
+      lastGroup = mainTitle;
+      return mainTitle;
+    }
+    return `Kolom_${idx + 1}`;
+  });
+}
+
+function extractAllDapodikFieldsFromRow(headers = [], rowCells = [], existingMeta = {}) {
+  const fullData = { ...(existingMeta.dapodik_data || {}) };
+
+  if (Array.isArray(headers) && headers.length > 0 && Array.isArray(rowCells)) {
+    headers.forEach((key, idx) => {
+      const val = rowCells[idx];
+      if (val !== undefined && val !== null && String(val).trim() !== "") {
+        fullData[key] = typeof val === "string" ? val.trim() : val;
+      }
+    });
+  }
+
+  const rawHpCandidate =
+    fullData["HP"] ||
+    fullData["hp"] ||
+    fullData["No HP"] ||
+    fullData["No. HP"] ||
+    existingMeta.no_hp ||
+    fullData["Telepon"] ||
+    fullData["telepon"] ||
+    "";
+
+  const cleanHp = normalizeDapodikPhoneDigits(rawHpCandidate);
+  const nama = String(
+    existingMeta.nama ||
+    existingMeta.nama_siswa ||
+    fullData["Nama"] ||
+    fullData["nama"] ||
+    ""
+  ).trim();
+  const nipd = String(
+    existingMeta.nipd ||
+    existingMeta.nis ||
+    fullData["NIPD"] ||
+    fullData["nipd"] ||
+    ""
+  ).trim();
+  const nisn = String(
+    existingMeta.nisn ||
+    fullData["NISN"] ||
+    fullData["nisn"] ||
+    "-"
+  ).trim();
+  const kelas = String(
+    existingMeta.kelas ||
+    existingMeta.rombel ||
+    fullData["Rombel Saat Ini"] ||
+    fullData["kelas"] ||
+    "Umum"
+  ).trim();
+  const jk = String(existingMeta.jk || fullData["JK"] || "").trim();
+
+  const tempatLahir = String(fullData["Tempat Lahir"] || "").trim();
+  const tglLahir = String(fullData["Tanggal Lahir"] || "").trim();
+  const computedTtl = [tempatLahir, tglLahir].filter(Boolean).join(", ");
+  const ttl = String(existingMeta.ttl || computedTtl || "-").trim();
+
+  return {
+    ...existingMeta,
+    nis: nipd || "-",
+    nipd: nipd,
+    nisn: nisn || "-",
+    nama: nama,
+    kelas: kelas || "Umum",
+    jk: jk,
+    no_hp: cleanHp,
+    ttl: ttl || "-",
+    dapodik_data: fullData
+  };
+}
+
+async function parseExcelAllColumnsFallback(file) {
+  if (typeof XLSX === "undefined" || !file) return [];
+
+  const buffer = await file.arrayBuffer();
+  const workbook = XLSX.read(buffer, { type: "array" });
+  if (!workbook || !Array.isArray(workbook.SheetNames) || workbook.SheetNames.length === 0) {
+    return [];
+  }
+
+  const preferredSheet =
+    workbook.SheetNames.find((name) => String(name).toLowerCase().includes("peserta didik")) ||
+    workbook.SheetNames[0];
+  const sheet = workbook.Sheets[preferredSheet];
+  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+  if (!Array.isArray(rows) || rows.length < 2) return [];
+
+  let headerRowIdx = rows.findIndex((r) =>
+    Array.isArray(r) &&
+    r.some((cell) => String(cell ?? "").trim().toLowerCase() === "nama") &&
+    r.some((cell) => String(cell ?? "").trim().toLowerCase().includes("nisn") || String(cell ?? "").trim().toLowerCase().includes("nipd"))
+  );
+  if (headerRowIdx < 0) headerRowIdx = 0;
+
+  const headerRow = rows[headerRowIdx] || [];
+  const nextRow = rows[headerRowIdx + 1] || [];
+  const looksLikeSubHeader =
+    Array.isArray(nextRow) &&
+    nextRow.some((c) => ["tahun lahir", "jenjang pendidikan", "pekerjaan", "penghasilan", "nik"].includes(String(c ?? "").trim().toLowerCase()));
+
+  const headers = buildDapodikHeadersList(headerRow, looksLikeSubHeader ? nextRow : []);
+  const dataStartIdx = headerRowIdx + (looksLikeSubHeader ? 2 : 1);
+
+  const items = [];
+  for (let i = dataStartIdx; i < rows.length; i++) {
+    const cells = rows[i] || [];
+    const mapped = extractAllDapodikFieldsFromRow(headers, cells, {});
+    if (mapped.nama) {
+      items.push(mapped);
+    }
+  }
+  return items;
+}
+
 async function previewCSVFile() {
   const fileInput = document.getElementById("input-csv-file");
   const file = fileInput && fileInput.files && fileInput.files[0];
@@ -951,20 +1095,53 @@ async function previewCSVFile() {
 
     if (window.DapodikImporter && typeof window.DapodikImporter.parseDapodikFile === "function") {
       const res = await window.DapodikImporter.parseDapodikFile(file, { npsn });
-      parsedBatchStudents = (res.students || []).map((st, idx) => {
+      const rawList = Array.isArray(res && res.students) ? res.students : [];
+      const rawHeaders = Array.isArray(res && res.headers) ? res.headers : [];
+
+      parsedBatchStudents = rawList
+        .map((st, idx) => {
+          const seqCode = formatSequenceCode(idx + 1, 3);
+          const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
+          const extra = extractAllDapodikFieldsFromRow(rawHeaders, [], {
+            ...st,
+            dapodik_data: st.dapodik_data || st.raw || {}
+          });
+
+          return {
+            id_siswa: seqCode,
+            nis: extra.nis,
+            nipd: extra.nipd,
+            nisn: extra.nisn,
+            nama: extra.nama || st.nama || st.nama_siswa || "",
+            kelas: extra.kelas,
+            jk: extra.jk,
+            no_hp: extra.no_hp,
+            ttl: extra.ttl,
+            dapodik_data: extra.dapodik_data,
+            kode_qr: qrKey,
+            qr_code_key: qrKey,
+            active: true
+          };
+        })
+        .filter((s) => s.nama);
+    }
+
+    if (parsedBatchStudents.length === 0 && isExcel) {
+      const excelRows = await parseExcelAllColumnsFallback(file);
+      parsedBatchStudents = excelRows.map((st, idx) => {
         const seqCode = formatSequenceCode(idx + 1, 3);
-        const nipdVal = String(st.nipd || st.nis || "").trim();
         const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
         return {
           id_siswa: seqCode,
-          nis: nipdVal || "-",
-          nipd: nipdVal,
-          nisn: st.nisn || "-",
-          nama: st.nama || st.nama_siswa || "",
-          kelas: st.kelas || st.rombel || "Umum",
-          jk: st.jk || "",
-          no_hp: st.no_hp || "",
-          ttl: st.ttl || "-",
+          nis: st.nis,
+          nipd: st.nipd,
+          nisn: st.nisn,
+          nama: st.nama,
+          kelas: st.kelas,
+          jk: st.jk,
+          no_hp: st.no_hp,
+          ttl: st.ttl,
+          dapodik_data: st.dapodik_data || {},
           kode_qr: qrKey,
           qr_code_key: qrKey,
           active: true
@@ -975,7 +1152,9 @@ async function previewCSVFile() {
     if (parsedBatchStudents.length === 0 && !isExcel) {
       const text = await file.text();
       const lines = text.split(/\r\n|\n/);
+      const rawCsvHeaders = lines[0] ? parseCSVLine(lines[0]) : [];
       let seqCounter = 0;
+
       for (let i = 1; i < lines.length; i++) {
         if (!lines[i].trim()) continue;
         const cols = parseCSVLine(lines[i]);
@@ -985,14 +1164,26 @@ async function previewCSVFile() {
           const seqCode = formatSequenceCode(seqCounter, 3);
           const nipdVal = String(cols[5] || cols[1] || "").trim();
           const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
-          parsedBatchStudents.push({
-            id_siswa: seqCode,
+          const extra = extractAllDapodikFieldsFromRow(rawCsvHeaders, cols, {
             nis: nipdVal || "-",
             nipd: nipdVal,
             nisn: cols[1] || "-",
             nama: cols[2] || "",
             kelas: cols[3] || "Umum",
-            ttl: cols[4] || "-",
+            ttl: cols[4] || "-"
+          });
+
+          parsedBatchStudents.push({
+            id_siswa: seqCode,
+            nis: extra.nis,
+            nipd: extra.nipd,
+            nisn: extra.nisn,
+            nama: extra.nama,
+            kelas: extra.kelas,
+            jk: extra.jk,
+            no_hp: extra.no_hp,
+            ttl: extra.ttl,
+            dapodik_data: extra.dapodik_data || {},
             kode_qr: qrKey,
             qr_code_key: qrKey,
             active: true
@@ -1009,9 +1200,9 @@ async function previewCSVFile() {
             <b>${idx + 1}. ${s.nama}</b>
             <span class="text-[9px] font-extrabold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded">${s.kelas}</span>
           </div>
-          <div class="text-[9px] text-gray-500 flex justify-between">
+          <div class="text-[9px] text-gray-500 flex justify-between gap-2">
             <span>ID: ${s.id_siswa} | QR: ${s.kode_qr || buildUniqueQrCode(npsn, s.id_siswa, 3)} | NIS/NIPD: ${resolveNisNipd(s)}</span>
-            <span class="font-bold text-gray-700">TTL: ${s.ttl || "-"}</span>
+            <span class="font-bold text-gray-700">HP: ${s.no_hp || "-"} | TTL: ${s.ttl || "-"}</span>
           </div>
         </div>
       `).join("");
@@ -1046,11 +1237,19 @@ async function processBatchUploadSiswa() {
       const seqCode = formatSequenceCode(idx + 1, padLen);
       const nipdVal = String(s.nipd || s.nis || "").trim();
       const uniqueQr = buildUniqueQrCode(npsn, seqCode, padLen);
+      const cleanHp = normalizeDapodikPhoneDigits(
+        s.no_hp ||
+        (s.dapodik_data && (s.dapodik_data["HP"] || s.dapodik_data["Telepon"])) ||
+        ""
+      );
+
       return {
         ...s,
         id_siswa: seqCode,
         nis: nipdVal || "-",
         nipd: nipdVal,
+        no_hp: cleanHp,
+        dapodik_data: s.dapodik_data || {},
         kode_qr: uniqueQr,
         qr_code_key: uniqueQr
       };
@@ -1083,6 +1282,12 @@ async function processBatchUploadSiswa() {
           const seqCode = String(s.id_siswa).trim();
           const uniqueQr = buildUniqueQrCode(npsn, seqCode, padLen);
           const nisNipd = resolveNisNipd(s);
+          const cleanHp = normalizeDapodikPhoneDigits(
+            s.no_hp ||
+            (s.dapodik_data && (s.dapodik_data["HP"] || s.dapodik_data["Telepon"])) ||
+            ""
+          );
+
           return buildSiswaPayload(
             {
               npsn: npsn,
@@ -1094,6 +1299,8 @@ async function processBatchUploadSiswa() {
               nama: s.nama,
               kelas: s.kelas,
               ttl: s.ttl,
+              no_hp: cleanHp || null,
+              dapodik_data: s.dapodik_data || {},
               status: s.active ? "Aktif" : "Non-Aktif",
               kode_qr: uniqueQr,
               qr_code_key: uniqueQr
