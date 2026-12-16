@@ -2146,13 +2146,54 @@ function renderEditStudentsList() {
   }).join("");
 }
 
+function ensureEditStudentFormControls() {
+  const modal = document.getElementById("edit-student-modal");
+  const nisnEl = document.getElementById("edit-modal-nisn") || (modal && modal.querySelector("#edit-modal-nisn"));
+  if (!nisnEl) return { nisnEl: null, nisNipdEl: null };
+
+  let nisNipdEl =
+    document.getElementById("edit-modal-nis-nipd") ||
+    (modal && modal.querySelector("#edit-modal-nis-nipd"));
+
+  if (!nisNipdEl) {
+    const parentBox = nisnEl.closest(".mb-3, .mb-4, .space-y-3, .space-y-2, div") || nisnEl.parentElement;
+    if (parentBox && parentBox.parentElement) {
+      const wrapper = document.createElement("div");
+      wrapper.id = "wrap-edit-modal-nis-nipd";
+      wrapper.className = "mt-3";
+      wrapper.innerHTML = `
+        <label for="edit-modal-nis-nipd" class="block text-xs font-bold text-gray-700 mb-1">NIS / NIPD</label>
+        <input type="text" id="edit-modal-nis-nipd" placeholder="Nomor Induk Siswa / NIPD" class="${
+          nisnEl.className ||
+          "w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:border-blue-600"
+        }">
+      `;
+      parentBox.insertAdjacentElement("afterend", wrapper);
+      nisNipdEl = document.getElementById("edit-modal-nis-nipd");
+    }
+  }
+
+  return { nisnEl, nisNipdEl };
+}
+
 function openEditStudentModal(idSiswa) {
   const std = cachedStudents.find((s) => s.id_siswa === idSiswa);
   if (!std) return;
 
+  const { nisnEl, nisNipdEl } = ensureEditStudentFormControls();
+  const currentNisNipd = String(std.nipd || std.nis || "").trim();
+  const currentNisn = String(std.nisn || "").trim();
+
   document.getElementById("edit-modal-id-siswa").value = std.id_siswa;
   document.getElementById("edit-modal-nama").value = std.nama || "";
-  document.getElementById("edit-modal-nisn").value = resolveNisNipd(std) === "-" ? "" : resolveNisNipd(std);
+
+  if (nisNipdEl) {
+    nisNipdEl.value = currentNisNipd === "-" ? "" : currentNisNipd;
+  }
+  if (nisnEl) {
+    nisnEl.value = currentNisn === "-" ? "" : currentNisn;
+  }
+
   document.getElementById("edit-modal-kelas").value = std.kelas || "";
   document.getElementById("edit-modal-ttl").value = std.ttl || "";
   document.getElementById("edit-modal-status-toggle").checked = std.active === undefined || std.active === true;
@@ -2167,7 +2208,10 @@ function closeEditStudentModal() {
 async function saveEditStudentDetails() {
   const idSiswa = document.getElementById("edit-modal-id-siswa").value;
   const nama = document.getElementById("edit-modal-nama").value.trim();
-  const nisNipdInput = document.getElementById("edit-modal-nisn").value.trim();
+  const { nisnEl, nisNipdEl } = ensureEditStudentFormControls();
+
+  const rawNisNipd = String((nisNipdEl && nisNipdEl.value) || "").trim();
+  const rawNisn = String((nisnEl && nisnEl.value) || "").trim();
   const kelas = document.getElementById("edit-modal-kelas").value.trim();
   const ttl = document.getElementById("edit-modal-ttl").value.trim();
   const isActive = document.getElementById("edit-modal-status-toggle").checked;
@@ -2180,12 +2224,14 @@ async function saveEditStudentDetails() {
   const std = cachedStudents.find((s) => s.id_siswa === idSiswa);
   if (std) {
     const { padLen } = extractSequenceNumberInfo(cachedStudents);
-    const cleanNipd = nisNipdInput || std.nipd || std.nis || "-";
+    const cleanNisNipd = rawNisNipd || String(std.nipd || std.nis || "").trim() || "-";
+    const cleanNisn = rawNisn || String(std.nisn || "").trim() || "-";
     const uniqueQr = buildUniqueQrCode(npsn, std.id_siswa, padLen);
+
     std.nama = nama;
-    std.nis = cleanNipd;
-    std.nipd = cleanNipd === "-" ? "" : cleanNipd;
-    std.nisn = nisNipdInput || std.nisn || "-";
+    std.nis = cleanNisNipd;
+    std.nipd = cleanNisNipd === "-" ? "" : cleanNisNipd;
+    std.nisn = cleanNisn;
     std.kelas = kelas;
     std.ttl = ttl;
     std.active = isActive;
@@ -2211,9 +2257,9 @@ async function saveEditStudentDetails() {
             {
               npsn: npsn,
               id_siswa: std.id_siswa,
-              nis: cleanNipd,
-              nipd: cleanNipd === "-" ? null : cleanNipd,
-              nisn: std.nisn,
+              nis: cleanNisNipd,
+              nipd: cleanNisNipd === "-" ? null : cleanNisNipd,
+              nisn: cleanNisn,
               nama_lengkap: std.nama,
               nama: std.nama,
               kelas: std.kelas,
