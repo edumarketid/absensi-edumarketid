@@ -301,33 +301,83 @@ function saveStoredSchoolPinValue(newPin, npsn = "", schoolId = "") {
 }
 
 async function syncSchoolPinToServerIfAvailable(newPin, npsn, schoolId) {
+  const cleanPin = String(newPin || "").trim();
+  const cleanNpsn = String(npsn || getCurrentNpsn() || "").trim();
+  const cleanSchoolId = String(schoolId || getCurrentSchoolId() || "").trim();
+
+  if (!cleanPin) {
+    return { synced: false, reason: "empty_pin" };
+  }
   if (typeof supabaseClient === "undefined" || !supabaseClient || !navigator.onLine) {
     return { synced: false, reason: "offline" };
   }
 
-  const pinColumns = ["pin_sekolah", "pin", "kode_pin", "school_pin"];
-  const targetTables = ["sekolah", "sekolah_akun"];
+  const targets = [
+    { table: "sekolah_portal", column: "pin_akses" },
+    { table: "sekolah", column: "pin_sekolah" },
+    { table: "sekolah", column: "pin" },
+    { table: "sekolah_akun", column: "pin_sekolah" },
+    { table: "sekolah_akun", column: "pin" }
+  ];
 
-  for (let t = 0; t < targetTables.length; t++) {
-    const tableName = targetTables[t];
-    for (let c = 0; c < pinColumns.length; c++) {
-      const colName = pinColumns[c];
-      try {
-        const updateObj = { [colName]: newPin };
-        let query = supabaseClient.from(tableName).update(updateObj);
-        if (schoolId) query = query.eq("id", schoolId);
-        else if (npsn) query = query.eq("npsn", npsn);
-        else continue;
+  let lastError = null;
 
-        const { error } = await query;
-        if (!error) {
-          return { synced: true, table: tableName, column: colName };
+  for (let i = 0; i < targets.length; i++) {
+    const { table, column } = targets[i];
+    try {
+      let query = supabaseClient.from(table).update({ [column]: cleanPin });
+      if (cleanNpsn) {
+        query = query.eq("npsn", cleanNpsn);
+      } else if (cleanSchoolId) {
+        query = query.eq("sekolah_id", cleanSchoolId);
+      } else {
+        continue;
+      }
+
+      const { data, error } = await query.select("npsn");
+      if (!error && Array.isArray(data) && data.length > 0) {
+        return { synced: true, table, column, updatedCount: data.length };
+      }
+      if (!error && Array.isArray(data) && data.length === 0 && cleanSchoolId && cleanNpsn) {
+        const { data: byIdData, error: byIdError } = await supabaseClient
+          .from(table)
+          .update({ [column]: cleanPin })
+          .eq("sekolah_id", cleanSchoolId)
+          .select("npsn");
+        if (!byIdError && Array.isArray(byIdData) && byIdData.length > 0) {
+          return { synced: true, table, column, updatedCount: byIdData.length };
         }
-      } catch (_) {}
+      }
+      if (error) {
+        lastError = error;
+      }
+    } catch (err) {
+      lastError = err;
     }
   }
 
-  return { synced: false, reason: "no_matching_column" };
+  try {
+    const { data: rpcRes, error: rpcErr } = await supabaseClient.rpc("ganti_pin_sekolah", {
+      p_npsn: cleanNpsn || null,
+      p_sekolah_id: cleanSchoolId || null,
+      p_pin_baru: cleanPin,
+      p_modul: "absensi"
+    });
+    if (!rpcErr && rpcRes && rpcRes.ok === true) {
+      return { synced: true, method: "rpc:ganti_pin_sekolah" };
+    }
+    if (rpcErr) {
+      lastError = rpcErr;
+    }
+  } catch (err) {
+    lastError = err;
+  }
+
+  console.warn("Gagal menyinkronkan PIN ke server:", lastError && lastError.message ? lastError.message : lastError);
+  return {
+    synced: false,
+    reason: lastError && lastError.message ? lastError.message : "update_rejected"
+  };
 }
 
 function setSchoolPinModalMode(mode = "login", expectedNpsn = "") {
