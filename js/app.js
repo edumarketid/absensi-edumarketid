@@ -1217,6 +1217,99 @@ async function previewCSVFile() {
   }
 }
 
+function normalizeDapodikPhone(rawVal) {
+  let digits = String(rawVal ?? "").replace(/\.0$/, "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+  else if (digits.startsWith("8")) digits = "62" + digits;
+  return digits.length >= 10 ? digits : "";
+}
+
+function buildDapodikSiswaRowPayload(studentObj, npsn, schoolId, padLen) {
+  const rawMap = studentObj && typeof studentObj.dapodik_data === "object" && studentObj.dapodik_data !== null
+    ? studentObj.dapodik_data
+    : {};
+
+  const pickField = (keys) => {
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const val = rawMap[k];
+      if (val !== undefined && val !== null && String(val).trim() !== "") {
+        return String(val).trim();
+      }
+    }
+    return null;
+  };
+
+  const seqCode = String(studentObj.id_siswa || "").trim();
+  const uniqueQr = buildUniqueQrCode(npsn, seqCode, padLen);
+  const namaVal = String(studentObj.nama || pickField(["Nama", "nama"]) || "").trim();
+  const nipdVal = String(studentObj.nipd || pickField(["NIPD", "nipd"]) || "").trim() || null;
+  const nisnVal = String(studentObj.nisn || pickField(["NISN", "nisn"]) || "").trim() || null;
+  const hpRaw = pickField(["HP", "hp", "No HP", "No. HP"]) || studentObj.no_hp || null;
+  const telpRaw = pickField(["Telepon", "telepon", "No Telepon"]) || null;
+  const cleanHp = normalizeDapodikPhone(hpRaw || telpRaw || "") || null;
+
+  const row = {
+    npsn: npsn,
+    no_urut: seqCode || pickField(["No", "no"]) || null,
+    nama: namaVal,
+    nipd: nipdVal,
+    jk: pickField(["JK", "jk"]) || studentObj.jk || null,
+    nisn: nisnVal === "-" ? null : nisnVal,
+    tempat_lahir: pickField(["Tempat Lahir"]) || null,
+    tanggal_lahir: pickField(["Tanggal Lahir"]) || null,
+    nik: pickField(["NIK", "nik"]) || null,
+    agama: pickField(["Agama"]) || null,
+    alamat: pickField(["Alamat"]) || null,
+    rt: pickField(["RT"]) || null,
+    rw: pickField(["RW"]) || null,
+    dusun: pickField(["Dusun"]) || null,
+    kelurahan: pickField(["Kelurahan"]) || null,
+    kecamatan: pickField(["Kecamatan"]) || null,
+    kode_pos: pickField(["Kode Pos"]) || null,
+    jenis_tinggal: pickField(["Jenis Tinggal"]) || null,
+    alat_transportasi: pickField(["Alat Transportasi"]) || null,
+    telepon: telpRaw,
+    hp: hpRaw,
+    no_hp: cleanHp,
+    email: pickField(["E-Mail", "Email"]) || null,
+    ayah_nama: pickField(["Data Ayah - Nama"]) || null,
+    ayah_tahun_lahir: pickField(["Data Ayah - Tahun Lahir"]) || null,
+    ayah_pendidikan: pickField(["Data Ayah - Jenjang Pendidikan"]) || null,
+    ayah_pekerjaan: pickField(["Data Ayah - Pekerjaan"]) || null,
+    ayah_penghasilan: pickField(["Data Ayah - Penghasilan"]) || null,
+    ayah_nik: pickField(["Data Ayah - NIK"]) || null,
+    ibu_nama: pickField(["Data Ibu - Nama"]) || null,
+    ibu_tahun_lahir: pickField(["Data Ibu - Tahun Lahir"]) || null,
+    ibu_pendidikan: pickField(["Data Ibu - Jenjang Pendidikan"]) || null,
+    ibu_pekerjaan: pickField(["Data Ibu - Pekerjaan"]) || null,
+    ibu_penghasilan: pickField(["Data Ibu - Penghasilan"]) || null,
+    ibu_nik: pickField(["Data Ibu - NIK"]) || null,
+    wali_nama: pickField(["Data Wali - Nama"]) || null,
+    wali_tahun_lahir: pickField(["Data Wali - Tahun Lahir"]) || null,
+    wali_pendidikan: pickField(["Data Wali - Jenjang Pendidikan"]) || null,
+    wali_pekerjaan: pickField(["Data Wali - Pekerjaan"]) || null,
+    wali_penghasilan: pickField(["Data Wali - Penghasilan"]) || null,
+    wali_nik: pickField(["Data Wali - NIK"]) || null,
+    rombel_saat_ini: pickField(["Rombel Saat Ini"]) || studentObj.kelas || null,
+    no_kk: pickField(["No KK"]) || null,
+    sekolah_asal: pickField(["Sekolah Asal"]) || null,
+    raw_dapodik: {
+      ...rawMap,
+      _id_siswa: seqCode,
+      _kode_qr: uniqueQr
+    },
+    updated_at: new Date().toISOString()
+  };
+
+  if (schoolId) {
+    row.sekolah_id = schoolId;
+  }
+
+  return row;
+}
+
 async function processBatchUploadSiswa() {
   if (parsedBatchStudents.length === 0) return alert("Belum ada data siswa yang terbaca.");
 
@@ -1237,7 +1330,7 @@ async function processBatchUploadSiswa() {
       const seqCode = formatSequenceCode(idx + 1, padLen);
       const nipdVal = String(s.nipd || s.nis || "").trim();
       const uniqueQr = buildUniqueQrCode(npsn, seqCode, padLen);
-      const cleanHp = normalizeDapodikPhoneDigits(
+      const cleanHp = normalizeDapodikPhone(
         s.no_hp ||
         (s.dapodik_data && (s.dapodik_data["HP"] || s.dapodik_data["Telepon"])) ||
         ""
@@ -1278,11 +1371,31 @@ async function processBatchUploadSiswa() {
 
     if (navigator.onLine) {
       try {
+        const dapodikPayload = normalizedBatch.map((s) =>
+          buildDapodikSiswaRowPayload(s, npsn, schoolId, padLen)
+        );
+
+        let dapodikError = null;
+        const { error: errInsertDapodik } = await supabaseClient
+          .from("dapodik_siswa")
+          .insert(dapodikPayload);
+
+        if (errInsertDapodik) {
+          // Jika sudah ada data lama untuk NPSN ini, bersihkan lalu insert ulang agar tidak gagal unique index ekspresi
+          let delQ = supabaseClient.from("dapodik_siswa").delete().eq("npsn", npsn);
+          if (schoolId) delQ = delQ.eq("sekolah_id", schoolId);
+          await delQ;
+          const { error: errReinsert } = await supabaseClient
+            .from("dapodik_siswa")
+            .insert(dapodikPayload);
+          dapodikError = errReinsert || null;
+        }
+
         const mappedForSupabase = normalizedBatch.map((s) => {
           const seqCode = String(s.id_siswa).trim();
           const uniqueQr = buildUniqueQrCode(npsn, seqCode, padLen);
           const nisNipd = resolveNisNipd(s);
-          const cleanHp = normalizeDapodikPhoneDigits(
+          const cleanHp = normalizeDapodikPhone(
             s.no_hp ||
             (s.dapodik_data && (s.dapodik_data["HP"] || s.dapodik_data["Telepon"])) ||
             ""
@@ -1313,8 +1426,10 @@ async function processBatchUploadSiswa() {
           .from("siswa")
           .upsert(mappedForSupabase, { onConflict: "npsn,id_siswa" });
 
-        if (!error) {
-          alert("Data siswa kolektif berhasil disimpan ke Server!");
+        if (!error && !dapodikError) {
+          alert("Data siswa & referensi Dapodik berhasil disimpan ke Server!");
+        } else if (!error && dapodikError) {
+          alert("Data tabel siswa tersimpan, namun dapodik_siswa gagal: " + dapodikError.message);
         } else {
           alert("Gagal memperbarui Server: " + error.message);
         }
