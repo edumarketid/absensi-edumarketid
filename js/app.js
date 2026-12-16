@@ -1010,10 +1010,35 @@ function renderMenuModalGrid() {
     { label: "Pindah/Naik Kelas", icon: "fa-graduation-cap", color: "purple", action: "toggleView('promotion')", adminOnly: true },
     { label: "Laporan Rekap", icon: "fa-file-invoice", color: "blue", action: "bukaHalamanLaporan()", adminOnly: true },
     { label: "Cetak QR Code", icon: "fa-print", color: "indigo", action: "bukaHalamanCetakQR()", adminOnly: true },
-    { label: "Ganti PIN Sekolah", icon: "fa-key", color: "amber", action: "openSchoolPinModal()", adminOnly: true },
+    { label: "Ganti PIN Sekolah", icon: "fa-key", color: "amber", action: "openChangeSchoolPinModal()", adminOnly: true },
     { label: "Tentang Aplikasi", icon: "fa-circle-info", color: "teal", action: "toggleView('about')", adminOnly: false },
     { label: "Pengaturan", icon: "fa-gear", color: "purple", action: "toggleView('settings')", adminOnly: true }
   ];
+
+  const colorMap = {
+    emerald: "bg-emerald-50 text-emerald-600 border-emerald-100",
+    teal: "bg-teal-50 text-teal-600 border-teal-100",
+    indigo: "bg-indigo-50 text-indigo-600 border-indigo-100",
+    amber: "bg-amber-50 text-amber-600 border-amber-100",
+    rose: "bg-rose-50 text-rose-600 border-rose-100",
+    purple: "bg-purple-50 text-purple-600 border-purple-100",
+    blue: "bg-blue-50 text-blue-600 border-blue-100"
+  };
+
+  const visibleItems = items.filter((item) => !item.adminOnly || isAdmin);
+
+  grid.innerHTML = visibleItems.map((item) => {
+    const badgeClass = colorMap[item.color] || "bg-slate-50 text-slate-600 border-slate-100";
+    return `
+      <button type="button" onclick="if (typeof closeMenuModal === 'function') closeMenuModal(); ${item.action}" class="flex flex-col items-center justify-center gap-2 p-3 rounded-2xl bg-white border border-gray-100 hover:border-blue-200 hover:shadow-sm transition text-center cursor-pointer">
+        <div class="w-10 h-10 rounded-xl border ${badgeClass} flex items-center justify-center text-base">
+          <i class="fa-solid ${item.icon}"></i>
+        </div>
+        <span class="text-[11px] font-extrabold text-gray-700 leading-tight">${item.label}</span>
+      </button>
+    `;
+  }).join("");
+}
 
   const htmlContent = items.map((item) => {
     const isDisabled = item.adminOnly && !isAdmin;
