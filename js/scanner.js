@@ -262,6 +262,3 @@ async function onScanSuccess(text) {
     }
   };
 }
-```[cite: 1]
-
-Jika setelah dipasang masih muncul `"Siswa tidak ditemukan!"` pada QR tertentu, beri tahu saja contoh isi teks QR yang terbaca saat scan agar pencocokannya bisa disesuaikan lebih tepat.
