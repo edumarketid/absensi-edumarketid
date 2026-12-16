@@ -63,6 +63,50 @@ async function nextScanAndAutoStartCamera() {
   }
 }
 
+function findMatchedStudentFromScan(rawText, npsn, allLocalStudents = []) {
+  const cleanText = String(rawText || "").trim();
+  if (!cleanText) return null;
+  const upperText = cleanText.toUpperCase();
+
+  const pool = [];
+  if (Array.isArray(allLocalStudents) && allLocalStudents.length > 0) {
+    pool.push(...allLocalStudents);
+  }
+  if (typeof cachedStudents !== "undefined" && Array.isArray(cachedStudents)) {
+    pool.push(...cachedStudents);
+  }
+
+  const candidateCodes = new Set([upperText]);
+  if (npsn) {
+    const cleanNpsn = String(npsn).trim().toUpperCase();
+    if (upperText.startsWith(cleanNpsn + "-")) {
+      candidateCodes.add(upperText.slice((cleanNpsn + "-").length).trim());
+    }
+    if (upperText.startsWith(cleanNpsn + "_")) {
+      candidateCodes.add(upperText.slice((cleanNpsn + "_").length).trim());
+    }
+  }
+
+  const parts = upperText.split(/[-_:|]/).map((p) => p.trim()).filter(Boolean);
+  if (parts.length > 1) {
+    candidateCodes.add(parts[parts.length - 1]);
+  }
+
+  const matchesStudent = (st) => {
+    if (!st) return false;
+    if (npsn && st.npsn && String(st.npsn).trim() !== String(npsn).trim()) {
+      return false;
+    }
+    const keys = [st.kode_qr, st.qr_code_key, st.id_siswa, st.nisn, st.nipd, st.nis]
+      .map((v) => String(v || "").trim().toUpperCase())
+      .filter(Boolean);
+
+    return keys.some((k) => candidateCodes.has(k));
+  };
+
+  return pool.find(matchesStudent) || null;
+}
+
 async function onScanSuccess(text) {
   if (isProcessingScan) return;
   isProcessingScan = true;
@@ -122,8 +166,10 @@ async function onScanSuccess(text) {
     : (localStorage.getItem("SCHOOL_ID") || localStorage.getItem("EDUMARKET_SCHOOL_ID") || null);
 
   const tx = db.transaction("students", "readonly");
-  tx.objectStore("students").get(text.trim()).onsuccess = async (e) => {
-    const student = e.target.result;
+  tx.objectStore("students").getAll().onsuccess = async (e) => {
+    const allStudents = e.target.result || [];
+    const student = findMatchedStudentFromScan(text, npsn, allStudents);
+
     if (student) {
       if (student.active !== undefined && student.active === false) {
         alert(`Presensi Gagal! Siswa (${student.nama}) berstatus NON-AKTIF.`);
@@ -216,3 +262,6 @@ async function onScanSuccess(text) {
     }
   };
 }
+```[cite: 1]
+
+Jika setelah dipasang masih muncul `"Siswa tidak ditemukan!"` pada QR tertentu, beri tahu saja contoh isi teks QR yang terbaca saat scan agar pencocokannya bisa disesuaikan lebih tepat.
