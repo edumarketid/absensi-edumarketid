@@ -1506,76 +1506,366 @@ function normalizeDapodikPhone(rawVal) {
   return digits.length >= 10 ? digits : "";
 }
 
+function pickCaseInsensitiveField(rawMap, keys = []) {
+  if (!rawMap || typeof rawMap !== "object") return null;
+  const entries = Object.entries(rawMap);
+
+  for (let i = 0; i < keys.length; i++) {
+    const target = String(keys[i] || "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!target) continue;
+
+    for (let j = 0; j < entries.length; j++) {
+      const [k, v] = entries[j];
+      const cleanKey = String(k || "").replace(/\s+/g, " ").trim().toLowerCase();
+      if (cleanKey === target && v !== undefined && v !== null && String(v).trim() !== "") {
+        return String(v).trim();
+      }
+    }
+  }
+  return null;
+}
+
+function buildDapodikHeadersList(headerRow = [], subHeaderRow = []) {
+  let lastGroup = "";
+  const maxLen = Math.max(
+    Array.isArray(headerRow) ? headerRow.length : 0,
+    Array.isArray(subHeaderRow) ? subHeaderRow.length : 0
+  );
+
+  const result = [];
+  for (let idx = 0; idx < maxLen; idx++) {
+    const mainTitle = String((headerRow && headerRow[idx]) ?? "").replace(/\r?\n/g, " ").trim();
+    const subTitle = String((subHeaderRow && subHeaderRow[idx]) ?? "").replace(/\r?\n/g, " ").trim();
+    const isUnnamed = !mainTitle || /^unnamed:\s*\d+$/i.test(mainTitle);
+
+    if (!isUnnamed && subTitle && subTitle.toLowerCase() !== mainTitle.toLowerCase()) {
+      lastGroup = mainTitle;
+      result.push(`${mainTitle} - ${subTitle}`);
+    } else if (isUnnamed && subTitle && lastGroup) {
+      result.push(`${lastGroup} - ${subTitle}`);
+    } else if (!isUnnamed) {
+      lastGroup = mainTitle;
+      result.push(mainTitle);
+    } else if (subTitle) {
+      result.push(subTitle);
+    } else {
+      result.push(`Kolom_${idx + 1}`);
+    }
+  }
+  return result;
+}
+
+function extractAllDapodikFieldsFromRow(headers = [], rowCells = [], existingMeta = {}) {
+  const fullData = { ...(existingMeta.dapodik_data || {}) };
+
+  if (Array.isArray(headers) && headers.length > 0 && Array.isArray(rowCells)) {
+    headers.forEach((key, idx) => {
+      const val = rowCells[idx];
+      if (val !== undefined && val !== null && String(val).trim() !== "") {
+        fullData[key] = typeof val === "string" ? val.trim() : val;
+      }
+    });
+  }
+
+  const rawHpCandidate =
+    pickCaseInsensitiveField(fullData, ["hp", "no hp", "no. hp", "nomor hp"]) ||
+    existingMeta.no_hp ||
+    pickCaseInsensitiveField(fullData, ["telepon", "no telepon", "no. telepon"]) ||
+    "";
+
+  const cleanHp = normalizeDapodikPhone(rawHpCandidate);
+  const nama = String(
+    existingMeta.nama ||
+    existingMeta.nama_siswa ||
+    pickCaseInsensitiveField(fullData, ["nama", "nama lengkap", "nama peserta didik"]) ||
+    ""
+  ).trim();
+  const nipd = String(
+    existingMeta.nipd ||
+    existingMeta.nis ||
+    pickCaseInsensitiveField(fullData, ["nipd", "nis"]) ||
+    ""
+  ).trim();
+  const nisn = String(
+    existingMeta.nisn ||
+    pickCaseInsensitiveField(fullData, ["nisn"]) ||
+    "-"
+  ).trim();
+  const kelas = String(
+    existingMeta.kelas ||
+    existingMeta.rombel ||
+    pickCaseInsensitiveField(fullData, ["rombel saat ini", "rombel", "kelas"]) ||
+    "Umum"
+  ).trim();
+  const jk = String(existingMeta.jk || pickCaseInsensitiveField(fullData, ["jk", "jenis kelamin"]) || "").trim();
+
+  const tempatLahir = String(pickCaseInsensitiveField(fullData, ["tempat lahir"]) || "").trim();
+  const tglLahir = String(pickCaseInsensitiveField(fullData, ["tanggal lahir"]) || "").trim();
+  const computedTtl = [tempatLahir, tglLahir].filter(Boolean).join(", ");
+  const ttl = String(existingMeta.ttl || computedTtl || "-").trim();
+
+  return {
+    ...existingMeta,
+    nis: nipd || "-",
+    nipd: nipd,
+    nisn: nisn || "-",
+    nama: nama,
+    kelas: kelas || "Umum",
+    jk: jk,
+    no_hp: cleanHp,
+    ttl: ttl || "-",
+    dapodik_data: fullData
+  };
+}
+
+async function parseExcelAllColumnsFallback(file) {
+  if (typeof XLSX === "undefined" || !file) return [];
+
+  const buffer = await file.arrayBuffer();
+  const workbook = XLSX.read(buffer, { type: "array" });
+  if (!workbook || !Array.isArray(workbook.SheetNames) || workbook.SheetNames.length === 0) {
+    return [];
+  }
+
+  const preferredSheet =
+    workbook.SheetNames.find((name) => String(name).toLowerCase().includes("peserta didik")) ||
+    workbook.SheetNames[0];
+  const sheet = workbook.Sheets[preferredSheet];
+  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+  if (!Array.isArray(rows) || rows.length < 2) return [];
+
+  let headerRowIdx = rows.findIndex((r) =>
+    Array.isArray(r) &&
+    r.some((cell) => String(cell ?? "").trim().toLowerCase() === "nama") &&
+    r.some((cell) => String(cell ?? "").trim().toLowerCase().includes("nisn") || String(cell ?? "").trim().toLowerCase().includes("nipd"))
+  );
+  if (headerRowIdx < 0) headerRowIdx = 0;
+
+  const headerRow = rows[headerRowIdx] || [];
+  const nextRow = rows[headerRowIdx + 1] || [];
+  const looksLikeSubHeader =
+    Array.isArray(nextRow) &&
+    nextRow.some((c) => ["tahun lahir", "jenjang pendidikan", "pekerjaan", "penghasilan", "nik"].includes(String(c ?? "").trim().toLowerCase()));
+
+  const headers = buildDapodikHeadersList(headerRow, looksLikeSubHeader ? nextRow : []);
+  const dataStartIdx = headerRowIdx + (looksLikeSubHeader ? 2 : 1);
+
+  const items = [];
+  for (let i = dataStartIdx; i < rows.length; i++) {
+    const cells = rows[i] || [];
+    const mapped = extractAllDapodikFieldsFromRow(headers, cells, {});
+    if (mapped.nama) {
+      items.push(mapped);
+    }
+  }
+  return items;
+}
+
+async function previewCSVFile() {
+  const fileInput = document.getElementById("input-csv-file");
+  const file = fileInput && fileInput.files && fileInput.files[0];
+  if (!file) return;
+
+  const npsn = getCurrentNpsn();
+  const previewContainer = document.getElementById("csv-preview-container");
+  const previewCount = document.getElementById("csv-preview-count");
+  const previewBox = document.getElementById("csv-preview-table-box");
+  const fileName = String(file.name || "").toLowerCase();
+  const isExcel = fileName.endsWith(".xlsx") || fileName.endsWith(".xls") || fileName.endsWith(".ods");
+
+  try {
+    parsedBatchStudents = [];
+
+    if (isExcel) {
+      const excelRows = await parseExcelAllColumnsFallback(file);
+      parsedBatchStudents = excelRows.map((st, idx) => {
+        const seqCode = formatSequenceCode(idx + 1, 3);
+        const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
+        return {
+          id_siswa: seqCode,
+          nis: st.nis,
+          nipd: st.nipd,
+          nisn: st.nisn,
+          nama: st.nama,
+          kelas: st.kelas,
+          jk: st.jk,
+          no_hp: st.no_hp,
+          ttl: st.ttl,
+          dapodik_data: st.dapodik_data || {},
+          kode_qr: qrKey,
+          qr_code_key: qrKey,
+          active: true
+        };
+      });
+    }
+
+    if (
+      parsedBatchStudents.length === 0 &&
+      window.DapodikImporter &&
+      typeof window.DapodikImporter.parseDapodikFile === "function"
+    ) {
+      const res = await window.DapodikImporter.parseDapodikFile(file, { npsn });
+      const rawList = Array.isArray(res && res.students) ? res.students : [];
+      const rawHeaders = Array.isArray(res && res.headers) ? res.headers : [];
+
+      parsedBatchStudents = rawList
+        .map((st, idx) => {
+          const seqCode = formatSequenceCode(idx + 1, 3);
+          const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
+          const extra = extractAllDapodikFieldsFromRow(rawHeaders, [], {
+            ...st,
+            dapodik_data: st.dapodik_data || st.raw || {}
+          });
+
+          return {
+            id_siswa: seqCode,
+            nis: extra.nis,
+            nipd: extra.nipd,
+            nisn: extra.nisn,
+            nama: extra.nama || st.nama || st.nama_siswa || "",
+            kelas: extra.kelas,
+            jk: extra.jk,
+            no_hp: extra.no_hp,
+            ttl: extra.ttl,
+            dapodik_data: extra.dapodik_data,
+            kode_qr: qrKey,
+            qr_code_key: qrKey,
+            active: true
+          };
+        })
+        .filter((s) => s.nama);
+    }
+
+    if (parsedBatchStudents.length === 0 && !isExcel) {
+      const text = await file.text();
+      const lines = text.split(/\r\n|\n/);
+      const rawCsvHeaders = lines[0] ? parseCSVLine(lines[0]) : [];
+      let seqCounter = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        const cols = parseCSVLine(lines[i]);
+
+        if (cols.length >= 3 && cols[2]) {
+          seqCounter += 1;
+          const seqCode = formatSequenceCode(seqCounter, 3);
+          const nipdVal = String(cols[5] || cols[1] || "").trim();
+          const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
+          const extra = extractAllDapodikFieldsFromRow(rawCsvHeaders, cols, {
+            nis: nipdVal || "-",
+            nipd: nipdVal,
+            nisn: cols[1] || "-",
+            nama: cols[2] || "",
+            kelas: cols[3] || "Umum",
+            ttl: cols[4] || "-"
+          });
+
+          parsedBatchStudents.push({
+            id_siswa: seqCode,
+            nis: extra.nis,
+            nipd: extra.nipd,
+            nisn: extra.nisn,
+            nama: extra.nama,
+            kelas: extra.kelas,
+            jk: extra.jk,
+            no_hp: extra.no_hp,
+            ttl: extra.ttl,
+            dapodik_data: extra.dapodik_data || {},
+            kode_qr: qrKey,
+            qr_code_key: qrKey,
+            active: true
+          });
+        }
+      }
+    }
+
+    if (parsedBatchStudents.length > 0) {
+      previewCount.innerText = `${parsedBatchStudents.length} Siswa Terbaca`;
+      previewBox.innerHTML = parsedBatchStudents.map((s, idx) => `
+        <div class="p-1.5 bg-white rounded-lg border border-gray-100 flex flex-col gap-0.5">
+          <div class="flex items-center justify-between">
+            <b>${idx + 1}. ${s.nama}</b>
+            <span class="text-[9px] font-extrabold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded">${s.kelas}</span>
+          </div>
+          <div class="text-[9px] text-gray-500 flex justify-between gap-2">
+            <span>ID: ${s.id_siswa} | QR: ${s.kode_qr || buildUniqueQrCode(npsn, s.id_siswa, 3)} | NIS/NIPD: ${resolveNisNipd(s)}</span>
+            <span class="font-bold text-gray-700">HP: ${s.no_hp || "-"} | TTL: ${s.ttl || "-"}</span>
+          </div>
+        </div>
+      `).join("");
+      previewContainer.classList.remove("hidden");
+    } else {
+      alert("File Dapodik / CSV tidak berisi data siswa yang valid.");
+      previewContainer.classList.add("hidden");
+    }
+  } catch (err) {
+    alert("Gagal membaca file: " + (err && err.message ? err.message : err));
+    previewContainer.classList.add("hidden");
+  }
+}
+
 function buildDapodikSiswaRowPayload(studentObj, npsn, schoolId, padLen) {
   const rawMap = studentObj && typeof studentObj.dapodik_data === "object" && studentObj.dapodik_data !== null
     ? studentObj.dapodik_data
     : {};
 
-  const pickField = (keys) => {
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
-      const val = rawMap[k];
-      if (val !== undefined && val !== null && String(val).trim() !== "") {
-        return String(val).trim();
-      }
-    }
-    return null;
-  };
+  const pickField = (keys) => pickCaseInsensitiveField(rawMap, keys);
 
   const seqCode = String(studentObj.id_siswa || "").trim();
   const uniqueQr = buildUniqueQrCode(npsn, seqCode, padLen);
-  const namaVal = String(studentObj.nama || pickField(["Nama", "nama"]) || "").trim();
-  const nipdVal = String(studentObj.nipd || pickField(["NIPD", "nipd"]) || "").trim() || null;
-  const nisnVal = String(studentObj.nisn || pickField(["NISN", "nisn"]) || "").trim() || null;
-  const hpRaw = pickField(["HP", "hp", "No HP", "No. HP"]) || studentObj.no_hp || null;
-  const telpRaw = pickField(["Telepon", "telepon", "No Telepon"]) || null;
+  const namaVal = String(studentObj.nama || pickField(["nama"]) || "").trim();
+  const nipdVal = String(studentObj.nipd || pickField(["nipd"]) || "").trim() || null;
+  const nisnRaw = String(studentObj.nisn || pickField(["nisn"]) || "").trim();
+  const nisnVal = !nisnRaw || nisnRaw === "-" ? null : nisnRaw;
+  const hpRaw = pickField(["hp", "no hp", "no. hp", "nomor hp"]) || studentObj.no_hp || null;
+  const telpRaw = pickField(["telepon", "no telepon", "no. telepon"]) || null;
   const cleanHp = normalizeDapodikPhone(hpRaw || telpRaw || "") || null;
 
   const row = {
     npsn: npsn,
-    no_urut: seqCode || pickField(["No", "no"]) || null,
+    no_urut: seqCode || pickField(["no"]) || null,
     nama: namaVal,
     nipd: nipdVal,
-    jk: pickField(["JK", "jk"]) || studentObj.jk || null,
-    nisn: nisnVal === "-" ? null : nisnVal,
-    tempat_lahir: pickField(["Tempat Lahir"]) || null,
-    tanggal_lahir: pickField(["Tanggal Lahir"]) || null,
-    nik: pickField(["NIK", "nik"]) || null,
-    agama: pickField(["Agama"]) || null,
-    alamat: pickField(["Alamat"]) || null,
-    rt: pickField(["RT"]) || null,
-    rw: pickField(["RW"]) || null,
-    dusun: pickField(["Dusun"]) || null,
-    kelurahan: pickField(["Kelurahan"]) || null,
-    kecamatan: pickField(["Kecamatan"]) || null,
-    kode_pos: pickField(["Kode Pos"]) || null,
-    jenis_tinggal: pickField(["Jenis Tinggal"]) || null,
-    alat_transportasi: pickField(["Alat Transportasi"]) || null,
+    jk: pickField(["jk", "jenis kelamin"]) || studentObj.jk || null,
+    nisn: nisnVal,
+    tempat_lahir: pickField(["tempat lahir"]) || null,
+    tanggal_lahir: pickField(["tanggal lahir"]) || null,
+    nik: pickField(["nik"]) || null,
+    agama: pickField(["agama"]) || null,
+    alamat: pickField(["alamat"]) || null,
+    rt: pickField(["rt"]) || null,
+    rw: pickField(["rw"]) || null,
+    dusun: pickField(["dusun"]) || null,
+    kelurahan: pickField(["kelurahan", "desa/kelurahan"]) || null,
+    kecamatan: pickField(["kecamatan"]) || null,
+    kode_pos: pickField(["kode pos"]) || null,
+    jenis_tinggal: pickField(["jenis tinggal"]) || null,
+    alat_transportasi: pickField(["alat transportasi"]) || null,
     telepon: telpRaw,
     hp: hpRaw,
     no_hp: cleanHp,
-    email: pickField(["E-Mail", "Email"]) || null,
-    ayah_nama: pickField(["Data Ayah - Nama"]) || null,
-    ayah_tahun_lahir: pickField(["Data Ayah - Tahun Lahir"]) || null,
-    ayah_pendidikan: pickField(["Data Ayah - Jenjang Pendidikan"]) || null,
-    ayah_pekerjaan: pickField(["Data Ayah - Pekerjaan"]) || null,
-    ayah_penghasilan: pickField(["Data Ayah - Penghasilan"]) || null,
-    ayah_nik: pickField(["Data Ayah - NIK"]) || null,
-    ibu_nama: pickField(["Data Ibu - Nama"]) || null,
-    ibu_tahun_lahir: pickField(["Data Ibu - Tahun Lahir"]) || null,
-    ibu_pendidikan: pickField(["Data Ibu - Jenjang Pendidikan"]) || null,
-    ibu_pekerjaan: pickField(["Data Ibu - Pekerjaan"]) || null,
-    ibu_penghasilan: pickField(["Data Ibu - Penghasilan"]) || null,
-    ibu_nik: pickField(["Data Ibu - NIK"]) || null,
-    wali_nama: pickField(["Data Wali - Nama"]) || null,
-    wali_tahun_lahir: pickField(["Data Wali - Tahun Lahir"]) || null,
-    wali_pendidikan: pickField(["Data Wali - Jenjang Pendidikan"]) || null,
-    wali_pekerjaan: pickField(["Data Wali - Pekerjaan"]) || null,
-    wali_penghasilan: pickField(["Data Wali - Penghasilan"]) || null,
-    wali_nik: pickField(["Data Wali - NIK"]) || null,
-    rombel_saat_ini: pickField(["Rombel Saat Ini"]) || studentObj.kelas || null,
-    no_kk: pickField(["No KK"]) || null,
-    sekolah_asal: pickField(["Sekolah Asal"]) || null,
+    email: pickField(["e-mail", "email"]) || null,
+    ayah_nama: pickField(["data ayah - nama", "ayah - nama"]) || null,
+    ayah_tahun_lahir: pickField(["data ayah - tahun lahir", "ayah - tahun lahir"]) || null,
+    ayah_pendidikan: pickField(["data ayah - jenjang pendidikan", "ayah - jenjang pendidikan"]) || null,
+    ayah_pekerjaan: pickField(["data ayah - pekerjaan", "ayah - pekerjaan"]) || null,
+    ayah_penghasilan: pickField(["data ayah - penghasilan", "ayah - penghasilan"]) || null,
+    ayah_nik: pickField(["data ayah - nik", "ayah - nik"]) || null,
+    ibu_nama: pickField(["data ibu - nama", "ibu - nama"]) || null,
+    ibu_tahun_lahir: pickField(["data ibu - tahun lahir", "ibu - tahun lahir"]) || null,
+    ibu_pendidikan: pickField(["data ibu - jenjang pendidikan", "ibu - jenjang pendidikan"]) || null,
+    ibu_pekerjaan: pickField(["data ibu - pekerjaan", "ibu - pekerjaan"]) || null,
+    ibu_penghasilan: pickField(["data ibu - penghasilan", "ibu - penghasilan"]) || null,
+    ibu_nik: pickField(["data ibu - nik", "ibu - nik"]) || null,
+    wali_nama: pickField(["data wali - nama", "wali - nama"]) || null,
+    wali_tahun_lahir: pickField(["data wali - tahun lahir", "wali - tahun lahir"]) || null,
+    wali_pendidikan: pickField(["data wali - jenjang pendidikan", "wali - jenjang pendidikan"]) || null,
+    wali_pekerjaan: pickField(["data wali - pekerjaan", "wali - pekerjaan"]) || null,
+    wali_penghasilan: pickField(["data wali - penghasilan", "wali - penghasilan"]) || null,
+    wali_nik: pickField(["data wali - nik", "wali - nik"]) || null,
+    rombel_saat_ini: pickField(["rombel saat ini", "rombel"]) || studentObj.kelas || null,
+    no_kk: pickField(["no kk", "no. kk"]) || null,
+    sekolah_asal: pickField(["sekolah asal"]) || null,
     raw_dapodik: {
       ...rawMap,
       _id_siswa: seqCode,
@@ -1613,7 +1903,7 @@ async function processBatchUploadSiswa() {
       const uniqueQr = buildUniqueQrCode(npsn, seqCode, padLen);
       const cleanHp = normalizeDapodikPhone(
         s.no_hp ||
-        (s.dapodik_data && (s.dapodik_data["HP"] || s.dapodik_data["Telepon"])) ||
+        pickCaseInsensitiveField(s.dapodik_data, ["hp", "no hp", "no. hp", "telepon", "no telepon"]) ||
         ""
       );
 
@@ -1677,7 +1967,7 @@ async function processBatchUploadSiswa() {
           const nisNipd = resolveNisNipd(s);
           const cleanHp = normalizeDapodikPhone(
             s.no_hp ||
-            (s.dapodik_data && (s.dapodik_data["HP"] || s.dapodik_data["Telepon"])) ||
+            pickCaseInsensitiveField(s.dapodik_data, ["hp", "no hp", "no. hp", "telepon", "no telepon"]) ||
             ""
           );
 
