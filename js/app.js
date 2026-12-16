@@ -268,31 +268,259 @@ function setPinModalFeedback(message, isError) {
   }
 }
 
+function getStoredSchoolPinValue(npsn = "", schoolId = "") {
+  const cleanNpsn = String(npsn || getCurrentNpsn() || "").trim();
+  const cleanSchoolId = String(schoolId || getCurrentSchoolId() || "").trim();
+
+  const keys = [
+    cleanNpsn ? `SCHOOL_PIN_${cleanNpsn}` : "",
+    cleanSchoolId ? `SCHOOL_PIN_${cleanSchoolId}` : "",
+    "SCHOOL_PIN_CODE",
+    "SCHOOL_PIN",
+    "EDUMARKET_SCHOOL_PIN"
+  ].filter(Boolean);
+
+  for (let i = 0; i < keys.length; i++) {
+    const val = String(localStorage.getItem(keys[i]) || "").trim();
+    if (val) return val;
+  }
+  return "";
+}
+
+function saveStoredSchoolPinValue(newPin, npsn = "", schoolId = "") {
+  const cleanPin = String(newPin || "").trim();
+  const cleanNpsn = String(npsn || getCurrentNpsn() || "").trim();
+  const cleanSchoolId = String(schoolId || getCurrentSchoolId() || "").trim();
+
+  if (!cleanPin) return;
+  localStorage.setItem("SCHOOL_PIN_CODE", cleanPin);
+  localStorage.setItem("SCHOOL_PIN", cleanPin);
+  localStorage.setItem("EDUMARKET_SCHOOL_PIN", cleanPin);
+  if (cleanNpsn) localStorage.setItem(`SCHOOL_PIN_${cleanNpsn}`, cleanPin);
+  if (cleanSchoolId) localStorage.setItem(`SCHOOL_PIN_${cleanSchoolId}`, cleanPin);
+}
+
+async function syncSchoolPinToServerIfAvailable(newPin, npsn, schoolId) {
+  if (typeof supabaseClient === "undefined" || !supabaseClient || !navigator.onLine) {
+    return { synced: false, reason: "offline" };
+  }
+
+  const pinColumns = ["pin_sekolah", "pin", "kode_pin", "school_pin"];
+  const targetTables = ["sekolah", "sekolah_akun"];
+
+  for (let t = 0; t < targetTables.length; t++) {
+    const tableName = targetTables[t];
+    for (let c = 0; c < pinColumns.length; c++) {
+      const colName = pinColumns[c];
+      try {
+        const updateObj = { [colName]: newPin };
+        let query = supabaseClient.from(tableName).update(updateObj);
+        if (schoolId) query = query.eq("id", schoolId);
+        else if (npsn) query = query.eq("npsn", npsn);
+        else continue;
+
+        const { error } = await query;
+        if (!error) {
+          return { synced: true, table: tableName, column: colName };
+        }
+      } catch (_) {}
+    }
+  }
+
+  return { synced: false, reason: "no_matching_column" };
+}
+
+function setSchoolPinModalMode(mode = "login", expectedNpsn = "") {
+  const modal = ensureSchoolPinModal();
+  const isChangeMode = mode === "change";
+  modal.dataset.pinMode = isChangeMode ? "change" : "login";
+
+  const titleEl = modal.querySelector("#school-pin-title");
+  const subtitleEl = modal.querySelector("#school-pin-subtitle");
+  const loginBox = modal.querySelector("#school-pin-login-fields");
+  const changeBox = modal.querySelector("#school-pin-change-fields");
+  const submitBtn = modal.querySelector("#btn-submit-school-pin");
+  const targetNpsn = String(expectedNpsn || getCurrentNpsn() || getExpectedNpsnFromUrlOrPending() || "").trim();
+
+  if (isChangeMode) {
+    if (titleEl) titleEl.innerText = "Ganti PIN Sekolah";
+    if (subtitleEl) {
+      subtitleEl.innerHTML = targetNpsn
+        ? `Perbarui PIN untuk <b>NPSN ${escapeHtmlAttr(targetNpsn)}</b>`
+        : `Masukkan PIN lama lalu buat PIN baru sekolah`;
+    }
+    if (loginBox) loginBox.style.display = "none";
+    if (changeBox) changeBox.style.display = "flex";
+    if (submitBtn) {
+      submitBtn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan PIN Baru`;
+    }
+  } else {
+    if (titleEl) titleEl.innerText = "Konfirmasi PIN Sekolah";
+    if (subtitleEl) {
+      subtitleEl.innerHTML = targetNpsn
+        ? `Konfirmasi PIN untuk <b>NPSN ${escapeHtmlAttr(targetNpsn)}</b> dari portal <b>edumarket.id</b>`
+        : `Masukkan PIN dari portal <b>edumarket.id</b>`;
+    }
+    if (loginBox) loginBox.style.display = "block";
+    if (changeBox) changeBox.style.display = "none";
+    if (submitBtn) {
+      submitBtn.innerHTML = `<i class="fa-solid fa-circle-check"></i> Konfirmasi & Masuk`;
+    }
+  }
+}
+
+function openSchoolPinModal(expectedNpsn = "") {
+  const modal = ensureSchoolPinModal();
+  setSchoolPinModalMode("login", expectedNpsn);
+
+  const inputEl = modal.querySelector("#input-school-pin-code");
+  setPinModalFeedback("", false);
+  setPinModalFeedback("", true);
+  if (inputEl) inputEl.value = "";
+
+  modal.classList.remove("hidden");
+  modal.style.display = "flex";
+  if (inputEl) setTimeout(() => inputEl.focus(), 80);
+}
+
+function openChangeSchoolPinModal(expectedNpsn = "") {
+  const modal = ensureSchoolPinModal();
+  setSchoolPinModalMode("change", expectedNpsn);
+
+  const oldInput = modal.querySelector("#input-old-school-pin");
+  const newInput = modal.querySelector("#input-new-school-pin");
+  const confirmInput = modal.querySelector("#input-confirm-school-pin");
+
+  if (oldInput) oldInput.value = "";
+  if (newInput) newInput.value = "";
+  if (confirmInput) confirmInput.value = "";
+
+  setPinModalFeedback("", false);
+  setPinModalFeedback("", true);
+
+  modal.classList.remove("hidden");
+  modal.style.display = "flex";
+  if (oldInput) setTimeout(() => oldInput.focus(), 80);
+}
+
+function closeSchoolPinModal() {
+  const modal = document.getElementById("school-pin-login-modal");
+  if (!modal) return;
+  modal.classList.add("hidden");
+  modal.style.display = "none";
+}
+
+async function submitSchoolPinLogin() {
+  const modal = ensureSchoolPinModal();
+  const mode = modal.dataset.pinMode || "login";
+  const npsn = String(getCurrentNpsn() || getExpectedNpsnFromUrlOrPending() || "").trim();
+  const schoolId = String(getCurrentSchoolId() || "").trim();
+
+  if (mode !== "change") {
+    const inputEl = modal.querySelector("#input-school-pin-code");
+    const enteredPin = String(inputEl ? inputEl.value : "").trim();
+    if (!enteredPin) {
+      setPinModalFeedback("PIN Sekolah wajib diisi.", false);
+      return;
+    }
+
+    const storedPin = getStoredSchoolPinValue(npsn, schoolId);
+    if (storedPin && enteredPin !== storedPin) {
+      setPinModalFeedback("PIN Sekolah tidak sesuai.", false);
+      return;
+    }
+
+    saveStoredSchoolPinValue(enteredPin, npsn, schoolId);
+    setActiveSchoolSession(npsn, schoolId, localStorage.getItem("SCHOOL_NAME") || "", true);
+    setPinModalFeedback("PIN terkonfirmasi. Mengalihkan...", true);
+    setTimeout(() => closeSchoolPinModal(), 250);
+    return;
+  }
+
+  const oldPin = String(modal.querySelector("#input-old-school-pin")?.value || "").trim();
+  const newPin = String(modal.querySelector("#input-new-school-pin")?.value || "").trim();
+  const confirmPin = String(modal.querySelector("#input-confirm-school-pin")?.value || "").trim();
+
+  if (!oldPin) {
+    setPinModalFeedback("Masukkan PIN Lama terlebih dahulu.", false);
+    return;
+  }
+  if (!newPin || newPin.length < 4) {
+    setPinModalFeedback("PIN Baru minimal 4 karakter/angka.", false);
+    return;
+  }
+  if (newPin !== confirmPin) {
+    setPinModalFeedback("Konfirmasi PIN Baru tidak sama.", false);
+    return;
+  }
+  if (newPin === oldPin) {
+    setPinModalFeedback("PIN Baru harus berbeda dari PIN Lama.", false);
+    return;
+  }
+
+  const currentSavedPin = getStoredSchoolPinValue(npsn, schoolId);
+  if (currentSavedPin && oldPin !== currentSavedPin) {
+    setPinModalFeedback("PIN Lama salah.", false);
+    return;
+  }
+
+  saveStoredSchoolPinValue(newPin, npsn, schoolId);
+  setActiveSchoolSession(npsn, schoolId, localStorage.getItem("SCHOOL_NAME") || "", true);
+  await syncSchoolPinToServerIfAvailable(newPin, npsn, schoolId);
+
+  setPinModalFeedback("PIN Sekolah berhasil diperbarui!", true);
+  setTimeout(() => closeSchoolPinModal(), 700);
+}
+
 function ensureSchoolPinModal() {
   let modal = document.getElementById("school-pin-login-modal");
   if (modal) return modal;
 
   modal = document.createElement("div");
   modal.id = "school-pin-login-modal";
+  modal.dataset.pinMode = "login";
   modal.className = "fixed inset-0 z-[9999] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 hidden";
   modal.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.75);display:none;align-items:center;justify-content:center;padding:16px;";
   modal.innerHTML = `
     <div style="background:#ffffff;width:100%;max-width:380px;border-radius:24px;padding:20px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.35);display:flex;flex-direction:column;gap:14px;">
-      <div style="display:flex;align-items:center;gap:12px;">
-        <div style="width:44px;height:44px;border-radius:16px;background:#ecfdf5;color:#059669;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">
-          <i class="fa-solid fa-key"></i>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:44px;height:44px;border-radius:16px;background:#ecfdf5;color:#059669;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">
+            <i class="fa-solid fa-key"></i>
+          </div>
+          <div>
+            <h3 id="school-pin-title" style="margin:0;font-size:15px;font-weight:800;color:#111827;">Konfirmasi PIN Sekolah</h3>
+            <p id="school-pin-subtitle" style="margin:2px 0 0;font-size:11px;color:#6b7280;">Masukkan PIN dari portal <b>edumarket.id</b></p>
+          </div>
+        </div>
+        <button type="button" onclick="closeSchoolPinModal()" title="Tutup" style="width:32px;height:32px;border-radius:10px;border:1px solid #e5e7eb;background:#f9fafb;color:#4b5563;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="school-pin-login-fields">
+        <label for="input-school-pin-code" style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:6px;">PIN Sekolah</label>
+        <input type="password" id="input-school-pin-code" inputmode="numeric" autocomplete="off" placeholder="Ketik PIN Sekolah..." style="width:100%;box-sizing:border-box;padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;font-size:14px;font-weight:800;letter-spacing:2px;text-align:center;color:#111827;">
+      </div>
+
+      <div id="school-pin-change-fields" style="display:none;flex-direction:column;gap:10px;">
+        <div>
+          <label for="input-old-school-pin" style="display:block;font-size:11px;font-weight:700;color:#374151;margin-bottom:4px;">PIN Lama</label>
+          <input type="password" id="input-old-school-pin" inputmode="numeric" autocomplete="off" placeholder="Masukkan PIN Lama..." style="width:100%;box-sizing:border-box;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;font-size:13px;font-weight:800;letter-spacing:2px;text-align:center;color:#111827;">
         </div>
         <div>
-          <h3 style="margin:0;font-size:15px;font-weight:800;color:#111827;">Konfirmasi PIN Sekolah</h3>
-          <p id="school-pin-subtitle" style="margin:2px 0 0;font-size:11px;color:#6b7280;">Masukkan PIN dari portal <b>edumarket.id</b></p>
+          <label for="input-new-school-pin" style="display:block;font-size:11px;font-weight:700;color:#374151;margin-bottom:4px;">PIN Baru</label>
+          <input type="password" id="input-new-school-pin" inputmode="numeric" autocomplete="off" placeholder="Buat PIN Baru (min. 4 digit)..." style="width:100%;box-sizing:border-box;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;font-size:13px;font-weight:800;letter-spacing:2px;text-align:center;color:#111827;">
+        </div>
+        <div>
+          <label for="input-confirm-school-pin" style="display:block;font-size:11px;font-weight:700;color:#374151;margin-bottom:4px;">Konfirmasi PIN Baru</label>
+          <input type="password" id="input-confirm-school-pin" inputmode="numeric" autocomplete="off" placeholder="Ulangi PIN Baru..." style="width:100%;box-sizing:border-box;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;font-size:13px;font-weight:800;letter-spacing:2px;text-align:center;color:#111827;">
         </div>
       </div>
 
       <div>
-        <label for="input-school-pin-code" style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:6px;">PIN Sekolah</label>
-        <input type="password" id="input-school-pin-code" inputmode="numeric" autocomplete="off" placeholder="Ketik PIN Sekolah..." style="width:100%;box-sizing:border-box;padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:16px;font-size:14px;font-weight:800;letter-spacing:2px;text-align:center;color:#111827;">
-        <p id="school-pin-error-msg" style="margin:6px 0 0;font-size:11px;font-weight:700;color:#dc2626;display:none;"></p>
-        <p id="school-pin-success-msg" style="margin:6px 0 0;font-size:11px;font-weight:700;color:#059669;display:none;"></p>
+        <p id="school-pin-error-msg" style="margin:0;font-size:11px;font-weight:700;color:#dc2626;display:none;"></p>
+        <p id="school-pin-success-msg" style="margin:0;font-size:11px;font-weight:700;color:#059669;display:none;"></p>
       </div>
 
       <button type="button" id="btn-submit-school-pin" onclick="submitSchoolPinLogin()" style="width:100%;padding:12px 16px;background:#059669;color:#ffffff;border:none;border-radius:16px;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
@@ -302,44 +530,25 @@ function ensureSchoolPinModal() {
   `;
   document.body.appendChild(modal);
 
-  const pinInput = modal.querySelector("#input-school-pin-code");
-  if (pinInput) {
-    pinInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        submitSchoolPinLogin();
-      }
-    });
-  }
+  const inputIds = [
+    "#input-school-pin-code",
+    "#input-old-school-pin",
+    "#input-new-school-pin",
+    "#input-confirm-school-pin"
+  ];
+  inputIds.forEach((sel) => {
+    const inp = modal.querySelector(sel);
+    if (inp) {
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitSchoolPinLogin();
+        }
+      });
+    }
+  });
+
   return modal;
-}
-
-function openSchoolPinModal(expectedNpsn = "") {
-  const modal = ensureSchoolPinModal();
-  const inputEl = modal.querySelector("#input-school-pin-code");
-  const subtitleEl = modal.querySelector("#school-pin-subtitle");
-  const targetNpsn = String(expectedNpsn || getExpectedNpsnFromUrlOrPending() || "").trim();
-
-  if (subtitleEl) {
-    subtitleEl.innerHTML = targetNpsn
-      ? `Konfirmasi PIN untuk <b>NPSN ${escapeHtmlAttr(targetNpsn)}</b> dari portal <b>edumarket.id</b>`
-      : `Masukkan PIN dari portal <b>edumarket.id</b>`;
-  }
-
-  setPinModalFeedback("", false);
-  setPinModalFeedback("", true);
-  if (inputEl) inputEl.value = "";
-  modal.classList.remove("hidden");
-  modal.style.display = "flex";
-  if (inputEl) setTimeout(() => inputEl.focus(), 80);
-}
-
-function closeSchoolPinModal() {
-  const modal = document.getElementById("school-pin-login-modal");
-  if (modal) {
-    modal.classList.add("hidden");
-    modal.style.display = "none";
-  }
 }
 
 function normalizeStudentFromServerRow(row, fallbackNpsn, fallbackSchoolId) {
