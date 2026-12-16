@@ -410,68 +410,6 @@ function closeSchoolPinModal() {
   modal.style.display = "none";
 }
 
-async function submitSchoolPinLogin() {
-  const modal = ensureSchoolPinModal();
-  const mode = modal.dataset.pinMode || "login";
-  const npsn = String(getCurrentNpsn() || getExpectedNpsnFromUrlOrPending() || "").trim();
-  const schoolId = String(getCurrentSchoolId() || "").trim();
-
-  if (mode !== "change") {
-    const inputEl = modal.querySelector("#input-school-pin-code");
-    const enteredPin = String(inputEl ? inputEl.value : "").trim();
-    if (!enteredPin) {
-      setPinModalFeedback("PIN Sekolah wajib diisi.", false);
-      return;
-    }
-
-    const storedPin = getStoredSchoolPinValue(npsn, schoolId);
-    if (storedPin && enteredPin !== storedPin) {
-      setPinModalFeedback("PIN Sekolah tidak sesuai.", false);
-      return;
-    }
-
-    saveStoredSchoolPinValue(enteredPin, npsn, schoolId);
-    setActiveSchoolSession(npsn, schoolId, localStorage.getItem("SCHOOL_NAME") || "", true);
-    setPinModalFeedback("PIN terkonfirmasi. Mengalihkan...", true);
-    setTimeout(() => closeSchoolPinModal(), 250);
-    return;
-  }
-
-  const oldPin = String(modal.querySelector("#input-old-school-pin")?.value || "").trim();
-  const newPin = String(modal.querySelector("#input-new-school-pin")?.value || "").trim();
-  const confirmPin = String(modal.querySelector("#input-confirm-school-pin")?.value || "").trim();
-
-  if (!oldPin) {
-    setPinModalFeedback("Masukkan PIN Lama terlebih dahulu.", false);
-    return;
-  }
-  if (!newPin || newPin.length < 4) {
-    setPinModalFeedback("PIN Baru minimal 4 karakter/angka.", false);
-    return;
-  }
-  if (newPin !== confirmPin) {
-    setPinModalFeedback("Konfirmasi PIN Baru tidak sama.", false);
-    return;
-  }
-  if (newPin === oldPin) {
-    setPinModalFeedback("PIN Baru harus berbeda dari PIN Lama.", false);
-    return;
-  }
-
-  const currentSavedPin = getStoredSchoolPinValue(npsn, schoolId);
-  if (currentSavedPin && oldPin !== currentSavedPin) {
-    setPinModalFeedback("PIN Lama salah.", false);
-    return;
-  }
-
-  saveStoredSchoolPinValue(newPin, npsn, schoolId);
-  setActiveSchoolSession(npsn, schoolId, localStorage.getItem("SCHOOL_NAME") || "", true);
-  await syncSchoolPinToServerIfAvailable(newPin, npsn, schoolId);
-
-  setPinModalFeedback("PIN Sekolah berhasil diperbarui!", true);
-  setTimeout(() => closeSchoolPinModal(), 700);
-}
-
 function ensureSchoolPinModal() {
   let modal = document.getElementById("school-pin-login-modal");
   if (modal) return modal;
@@ -551,6 +489,179 @@ function ensureSchoolPinModal() {
   return modal;
 }
 
+async function submitSchoolPinLogin() {
+  const modal = ensureSchoolPinModal();
+  const mode = modal.dataset.pinMode || "login";
+  const btnEl = modal.querySelector("#btn-submit-school-pin");
+  const npsn = String(getCurrentNpsn() || getExpectedNpsnFromUrlOrPending() || "").trim();
+  const schoolId = String(getCurrentSchoolId() || "").trim();
+  const expectedNpsn = getExpectedNpsnFromUrlOrPending();
+
+  setPinModalFeedback("", false);
+  setPinModalFeedback("", true);
+
+  if (mode === "change") {
+    const oldPin = String(modal.querySelector("#input-old-school-pin")?.value || "").trim();
+    const newPin = String(modal.querySelector("#input-new-school-pin")?.value || "").trim();
+    const confirmPin = String(modal.querySelector("#input-confirm-school-pin")?.value || "").trim();
+
+    if (!oldPin) {
+      setPinModalFeedback("Masukkan PIN Lama terlebih dahulu.", true);
+      return;
+    }
+    if (!newPin || newPin.length < 4) {
+      setPinModalFeedback("PIN Baru minimal 4 karakter/angka.", true);
+      return;
+    }
+    if (newPin !== confirmPin) {
+      setPinModalFeedback("Konfirmasi PIN Baru tidak sama.", true);
+      return;
+    }
+    if (newPin === oldPin) {
+      setPinModalFeedback("PIN Baru harus berbeda dari PIN Lama.", true);
+      return;
+    }
+
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan PIN Baru...`;
+    }
+
+    try {
+      const currentSavedPin = getStoredSchoolPinValue(npsn, schoolId);
+      let isOldPinValid = currentSavedPin ? oldPin === currentSavedPin : true;
+
+      if (navigator.onLine && typeof supabaseClient !== "undefined" && supabaseClient) {
+        try {
+          const { data: rpcOld } = await supabaseClient.rpc("verifikasi_pin_sekolah", {
+            p_pin: oldPin,
+            p_modul: "absensi"
+          });
+          if (rpcOld && rpcOld.ok === true) {
+            isOldPinValid = true;
+          } else if (currentSavedPin && oldPin !== currentSavedPin) {
+            isOldPinValid = false;
+          }
+        } catch (_) {}
+      }
+
+      if (!isOldPinValid) {
+        setPinModalFeedback("PIN Lama tidak sesuai.", true);
+        return;
+      }
+
+      saveStoredSchoolPinValue(newPin, npsn, schoolId);
+      setActiveSchoolSession(npsn, schoolId, localStorage.getItem("SCHOOL_NAME") || "", true);
+      await syncSchoolPinToServerIfAvailable(newPin, npsn, schoolId);
+
+      setPinModalFeedback("PIN Sekolah berhasil diperbarui!", false);
+      setTimeout(() => {
+        closeSchoolPinModal();
+      }, 600);
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan PIN Baru`;
+      }
+    }
+    return;
+  }
+
+  const inputEl = modal.querySelector("#input-school-pin-code");
+  const pinVal = String((inputEl && inputEl.value) || "").trim();
+
+  if (!pinVal) {
+    setPinModalFeedback("Silakan ketik PIN sekolah terlebih dahulu.", true);
+    if (inputEl) inputEl.focus();
+    return;
+  }
+
+  if (!navigator.onLine) {
+    const localPin = getStoredSchoolPinValue(npsn, schoolId);
+    if (localPin && pinVal === localPin && (npsn || schoolId)) {
+      setActiveSchoolSession(npsn, schoolId, localStorage.getItem("SCHOOL_NAME") || "", true);
+      applySchoolIdentityToUI();
+      setPinModalFeedback("PIN terkonfirmasi (mode offline).", false);
+      setTimeout(() => closeSchoolPinModal(), 300);
+      return;
+    }
+    setPinModalFeedback("Perangkat offline. Hubungkan internet untuk konfirmasi PIN.", true);
+    return;
+  }
+
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengonfirmasi PIN...`;
+  }
+
+  try {
+    const { data, error } = await supabaseClient.rpc("verifikasi_pin_sekolah", {
+      p_pin: pinVal,
+      p_modul: "absensi"
+    });
+
+    if (error) {
+      throw new Error(error.message || "Gagal mengonfirmasi PIN.");
+    }
+
+    if (!data || data.ok !== true) {
+      const msg = (data && data.message) || "PIN tidak valid atau modul absensi belum aktif.";
+      setPinModalFeedback(msg, true);
+      return;
+    }
+
+    const resolvedNpsn = String(data.npsn || "").trim();
+    if (expectedNpsn && resolvedNpsn !== expectedNpsn) {
+      setPinModalFeedback(`PIN tidak sesuai dengan NPSN tujuan (${expectedNpsn}).`, true);
+      return;
+    }
+
+    const resolvedName = String(data.nama_sekolah || "").trim();
+    if (data.nama_kepsek || data.kepala_sekolah) {
+      localStorage.setItem("PRINCIPAL_NAME", String(data.nama_kepsek || data.kepala_sekolah).trim());
+    }
+    if (data.nip_kepsek || data.nip) {
+      localStorage.setItem("PRINCIPAL_NIP", String(data.nip_kepsek || data.nip).trim());
+    }
+
+    saveStoredSchoolPinValue(pinVal, resolvedNpsn, data.sekolah_id);
+    setActiveSchoolSession(resolvedNpsn, data.sekolah_id, resolvedName, true);
+    applySchoolIdentityToUI();
+
+    if (window.location.search.includes("npsn=")) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    await loadSchoolSettingsFromServer(resolvedNpsn, data.sekolah_id);
+    if (typeof autoDownloadMasterStudents === "function") {
+      await autoDownloadMasterStudents();
+    }
+    const studentsLoaded = await fetchAndStoreStudentsFromServer(resolvedNpsn, data.sekolah_id);
+    await loadHariLiburFromServer();
+
+    const finalSchoolName = (localStorage.getItem("SCHOOL_NAME") || resolvedName || `NPSN ${resolvedNpsn}`).trim();
+    setPinModalFeedback(
+      `PIN terkonfirmasi: ${finalSchoolName} (${studentsLoaded.length} siswa dimuat).`,
+      false
+    );
+
+    setTimeout(() => {
+      closeSchoolPinModal();
+      alert(`Konfirmasi PIN berhasil! Sekolah aktif: ${finalSchoolName}`);
+    }, 350);
+  } catch (err) {
+    setPinModalFeedback(
+      err && err.message ? err.message : "Terjadi kesalahan saat konfirmasi PIN.",
+      true
+    );
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = `<i class="fa-solid fa-circle-check"></i> Konfirmasi & Masuk`;
+    }
+  }
+}
+
 function normalizeStudentFromServerRow(row, fallbackNpsn, fallbackSchoolId) {
   const r = row || {};
   const npsnVal = String(r.npsn || fallbackNpsn || getCurrentNpsn() || "").trim();
@@ -560,6 +671,8 @@ function normalizeStudentFromServerRow(row, fallbackNpsn, fallbackSchoolId) {
   const kelasVal = String(r.kelas || r.rombel || r.nama_kelas || "Umum").trim();
   const nipdVal = String(r.nipd || r.NIPD || r.nis || r.NIS || "").trim();
   const nisnVal = String(r.nisn || r.NISN || "-").trim();
+  const dapodikObj = r.dapodik_data && typeof r.dapodik_data === "object" ? r.dapodik_data : {};
+  const hpVal = normalizeDapodikPhoneDigits(r.no_hp || r.hp || dapodikObj["HP"] || dapodikObj["Telepon"] || "");
   const qrVal = String(r.kode_qr || r.qr_code_key || buildUniqueQrCode(npsnVal, idSiswaVal, 3) || idSiswaVal).trim();
   const statusRaw = String(r.status || "Aktif").toLowerCase();
   const isActive = r.active !== undefined ? Boolean(r.active) : !statusRaw.includes("non");
@@ -575,6 +688,8 @@ function normalizeStudentFromServerRow(row, fallbackNpsn, fallbackSchoolId) {
     nama_lengkap: namaVal,
     kelas: kelasVal || "Umum",
     ttl: String(r.ttl || r.tempat_tanggal_lahir || "-").trim(),
+    no_hp: hpVal,
+    dapodik_data: dapodikObj,
     kode_qr: qrVal,
     qr_code_key: qrVal,
     active: isActive
@@ -638,99 +753,6 @@ async function fetchAndStoreStudentsFromServer(targetNpsn, targetSchoolId) {
     return normalized;
   } catch (e) {
     return [];
-  }
-}
-
-async function submitSchoolPinLogin() {
-  const modal = ensureSchoolPinModal();
-  const inputEl = modal.querySelector("#input-school-pin-code");
-  const btnEl = modal.querySelector("#btn-submit-school-pin");
-
-  const pinVal = String((inputEl && inputEl.value) || "").trim();
-  const expectedNpsn = getExpectedNpsnFromUrlOrPending();
-
-  if (!pinVal) {
-    setPinModalFeedback("Silakan ketik PIN sekolah terlebih dahulu.", true);
-    if (inputEl) inputEl.focus();
-    return;
-  }
-
-  if (!navigator.onLine) {
-    setPinModalFeedback("Perangkat offline. Hubungkan internet untuk konfirmasi PIN.", true);
-    return;
-  }
-
-  if (btnEl) {
-    btnEl.disabled = true;
-    btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mengonfirmasi PIN...`;
-  }
-  setPinModalFeedback("", false);
-  setPinModalFeedback("", true);
-
-  try {
-    const { data, error } = await supabaseClient.rpc("verifikasi_pin_sekolah", {
-      p_pin: pinVal,
-      p_modul: "absensi"
-    });
-
-    if (error) {
-      throw new Error(error.message || "Gagal mengonfirmasi PIN.");
-    }
-
-    if (!data || data.ok !== true) {
-      const msg = (data && data.message) || "PIN tidak valid atau modul absensi belum aktif.";
-      setPinModalFeedback(msg, true);
-      return;
-    }
-
-    const resolvedNpsn = String(data.npsn || "").trim();
-    if (expectedNpsn && resolvedNpsn !== expectedNpsn) {
-      setPinModalFeedback(`PIN tidak sesuai dengan NPSN tujuan (${expectedNpsn}).`, true);
-      return;
-    }
-
-    const resolvedName = String(data.nama_sekolah || "").trim();
-    if (data.nama_kepsek || data.kepala_sekolah) {
-      localStorage.setItem("PRINCIPAL_NAME", String(data.nama_kepsek || data.kepala_sekolah).trim());
-    }
-    if (data.nip_kepsek || data.nip) {
-      localStorage.setItem("PRINCIPAL_NIP", String(data.nip_kepsek || data.nip).trim());
-    }
-
-    setActiveSchoolSession(resolvedNpsn, data.sekolah_id, resolvedName, true);
-    applySchoolIdentityToUI();
-
-    if (window.location.search.includes("npsn=")) {
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-
-    await loadSchoolSettingsFromServer(resolvedNpsn, data.sekolah_id);
-    if (typeof autoDownloadMasterStudents === "function") {
-      await autoDownloadMasterStudents();
-    }
-    const studentsLoaded = await fetchAndStoreStudentsFromServer(resolvedNpsn, data.sekolah_id);
-    await loadHariLiburFromServer();
-
-    const finalSchoolName = (localStorage.getItem("SCHOOL_NAME") || resolvedName || `NPSN ${resolvedNpsn}`).trim();
-    setPinModalFeedback(
-      `PIN terkonfirmasi: ${finalSchoolName} (${studentsLoaded.length} siswa dimuat).`,
-      false
-    );
-
-    setTimeout(() => {
-      closeSchoolPinModal();
-      alert(`Konfirmasi PIN berhasil! Sekolah aktif: ${finalSchoolName}`);
-    }, 350);
-  } catch (err) {
-    setPinModalFeedback(
-      err && err.message ? err.message : "Terjadi kesalahan saat konfirmasi PIN.",
-      true
-    );
-  } finally {
-    if (btnEl) {
-      btnEl.disabled = false;
-      btnEl.innerHTML = `<i class="fa-solid fa-circle-check"></i> Konfirmasi & Masuk`;
-    }
   }
 }
 
@@ -1014,31 +1036,6 @@ function renderMenuModalGrid() {
     { label: "Tentang Aplikasi", icon: "fa-circle-info", color: "teal", action: "toggleView('about')", adminOnly: false },
     { label: "Pengaturan", icon: "fa-gear", color: "purple", action: "toggleView('settings')", adminOnly: true }
   ];
-
-  const colorMap = {
-    emerald: "bg-emerald-50 text-emerald-600 border-emerald-100",
-    teal: "bg-teal-50 text-teal-600 border-teal-100",
-    indigo: "bg-indigo-50 text-indigo-600 border-indigo-100",
-    amber: "bg-amber-50 text-amber-600 border-amber-100",
-    rose: "bg-rose-50 text-rose-600 border-rose-100",
-    purple: "bg-purple-50 text-purple-600 border-purple-100",
-    blue: "bg-blue-50 text-blue-600 border-blue-100"
-  };
-
-  const visibleItems = items.filter((item) => !item.adminOnly || isAdmin);
-
-  grid.innerHTML = visibleItems.map((item) => {
-    const badgeClass = colorMap[item.color] || "bg-slate-50 text-slate-600 border-slate-100";
-    return `
-      <button type="button" onclick="if (typeof closeMenuModal === 'function') closeMenuModal(); ${item.action}" class="flex flex-col items-center justify-center gap-2 p-3 rounded-2xl bg-white border border-gray-100 hover:border-blue-200 hover:shadow-sm transition text-center cursor-pointer">
-        <div class="w-10 h-10 rounded-xl border ${badgeClass} flex items-center justify-center text-base">
-          <i class="fa-solid ${item.icon}"></i>
-        </div>
-        <span class="text-[11px] font-extrabold text-gray-700 leading-tight">${item.label}</span>
-      </button>
-    `;
-  }).join("");
-}
 
   const htmlContent = items.map((item) => {
     const isDisabled = item.adminOnly && !isAdmin;
@@ -1615,7 +1612,6 @@ async function processBatchUploadSiswa() {
           .insert(dapodikPayload);
 
         if (errInsertDapodik) {
-          // Jika sudah ada data lama untuk NPSN ini, bersihkan lalu insert ulang agar tidak gagal unique index ekspresi
           let delQ = supabaseClient.from("dapodik_siswa").delete().eq("npsn", npsn);
           if (schoolId) delQ = delQ.eq("sekolah_id", schoolId);
           await delQ;
