@@ -1804,82 +1804,99 @@ async function previewCSVFile() {
   }
 }
 
-function buildDapodikSiswaRowPayload(studentObj, npsn, schoolId, padLen) {
-  const rawMap = studentObj && typeof studentObj.dapodik_data === "object" && studentObj.dapodik_data !== null
-    ? studentObj.dapodik_data
-    : {};
+create table public.dapodik_siswa (
+  id uuid not null default gen_random_uuid (),
+  sekolah_id uuid null,
+  npsn text not null,
+  jenjang text null,
+  no_urut text null,
+  nama text not null,
+  nipd text null,
+  jk text null,
+  nisn text null,
+  tempat_lahir text null,
+  tanggal_lahir text null,
+  nik text null,
+  agama text null,
+  alamat text null,
+  rt text null,
+  rw text null,
+  dusun text null,
+  kelurahan text null,
+  kecamatan text null,
+  kode_pos text null,
+  jenis_tinggal text null,
+  alat_transportasi text null,
+  telepon text null,
+  hp text null,
+  no_hp text null,
+  email text null,
+  ayah_nama text null,
+  ayah_tahun_lahir text null,
+  ayah_pendidikan text null,
+  ayah_pekerjaan text null,
+  ayah_penghasilan text null,
+  ayah_nik text null,
+  ibu_nama text null,
+  ibu_tahun_lahir text null,
+  ibu_pendidikan text null,
+  ibu_pekerjaan text null,
+  ibu_penghasilan text null,
+  ibu_nik text null,
+  wali_nama text null,
+  wali_tahun_lahir text null,
+  wali_pendidikan text null,
+  wali_pekerjaan text null,
+  wali_penghasilan text null,
+  wali_nik text null,
+  rombel_saat_ini text null,
+  no_kk text null,
+  sekolah_asal text null,
+  raw_dapodik jsonb not null default '{}'::jsonb,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint dapodik_siswa_pkey primary key (id),
+  constraint dapodik_siswa_sekolah_id_fkey foreign KEY (sekolah_id) references sekolah (id) on delete CASCADE
+) TABLESPACE pg_default;
 
-  const pickField = (keys) => pickCaseInsensitiveField(rawMap, keys);
+create unique INDEX IF not exists idx_dapodik_siswa_npsn_nisn_nipd_nama on public.dapodik_siswa using btree (
+  npsn,
+  COALESCE(
+    NULLIF(
+      TRIM(
+        both
+        from
+          nisn
+      ),
+      ''::text
+    ),
+    '-'::text
+  ),
+  COALESCE(
+    NULLIF(
+      TRIM(
+        both
+        from
+          nipd
+      ),
+      ''::text
+    ),
+    '-'::text
+  ),
+  lower(
+    TRIM(
+      both
+      from
+        nama
+    )
+  )
+) TABLESPACE pg_default;
 
-  const seqCode = String(studentObj.id_siswa || "").trim();
-  const uniqueQr = buildUniqueQrCode(npsn, seqCode, padLen);
-  const namaVal = String(studentObj.nama || pickField(["nama"]) || "").trim();
-  const nipdVal = String(studentObj.nipd || pickField(["nipd"]) || "").trim() || null;
-  const nisnRaw = String(studentObj.nisn || pickField(["nisn"]) || "").trim();
-  const nisnVal = !nisnRaw || nisnRaw === "-" ? null : nisnRaw;
-  const hpRaw = pickField(["hp", "no hp", "no. hp", "nomor hp"]) || studentObj.no_hp || null;
-  const telpRaw = pickField(["telepon", "no telepon", "no. telepon"]) || null;
-  const cleanHp = normalizeDapodikPhone(hpRaw || telpRaw || "") || null;
+create index IF not exists idx_dapodik_siswa_npsn on public.dapodik_siswa using btree (npsn) TABLESPACE pg_default;
 
-  const row = {
-    npsn: npsn,
-    no_urut: seqCode || pickField(["no"]) || null,
-    nama: namaVal,
-    nipd: nipdVal,
-    jk: pickField(["jk", "jenis kelamin"]) || studentObj.jk || null,
-    nisn: nisnVal,
-    tempat_lahir: pickField(["tempat lahir"]) || null,
-    tanggal_lahir: pickField(["tanggal lahir"]) || null,
-    nik: pickField(["nik"]) || null,
-    agama: pickField(["agama"]) || null,
-    alamat: pickField(["alamat"]) || null,
-    rt: pickField(["rt"]) || null,
-    rw: pickField(["rw"]) || null,
-    dusun: pickField(["dusun"]) || null,
-    kelurahan: pickField(["kelurahan", "desa/kelurahan"]) || null,
-    kecamatan: pickField(["kecamatan"]) || null,
-    kode_pos: pickField(["kode pos"]) || null,
-    jenis_tinggal: pickField(["jenis tinggal"]) || null,
-    alat_transportasi: pickField(["alat transportasi"]) || null,
-    telepon: telpRaw,
-    hp: hpRaw,
-    no_hp: cleanHp,
-    email: pickField(["e-mail", "email"]) || null,
-    ayah_nama: pickField(["data ayah - nama", "ayah - nama"]) || null,
-    ayah_tahun_lahir: pickField(["data ayah - tahun lahir", "ayah - tahun lahir"]) || null,
-    ayah_pendidikan: pickField(["data ayah - jenjang pendidikan", "ayah - jenjang pendidikan"]) || null,
-    ayah_pekerjaan: pickField(["data ayah - pekerjaan", "ayah - pekerjaan"]) || null,
-    ayah_penghasilan: pickField(["data ayah - penghasilan", "ayah - penghasilan"]) || null,
-    ayah_nik: pickField(["data ayah - nik", "ayah - nik"]) || null,
-    ibu_nama: pickField(["data ibu - nama", "ibu - nama"]) || null,
-    ibu_tahun_lahir: pickField(["data ibu - tahun lahir", "ibu - tahun lahir"]) || null,
-    ibu_pendidikan: pickField(["data ibu - jenjang pendidikan", "ibu - jenjang pendidikan"]) || null,
-    ibu_pekerjaan: pickField(["data ibu - pekerjaan", "ibu - pekerjaan"]) || null,
-    ibu_penghasilan: pickField(["data ibu - penghasilan", "ibu - penghasilan"]) || null,
-    ibu_nik: pickField(["data ibu - nik", "ibu - nik"]) || null,
-    wali_nama: pickField(["data wali - nama", "wali - nama"]) || null,
-    wali_tahun_lahir: pickField(["data wali - tahun lahir", "wali - tahun lahir"]) || null,
-    wali_pendidikan: pickField(["data wali - jenjang pendidikan", "wali - jenjang pendidikan"]) || null,
-    wali_pekerjaan: pickField(["data wali - pekerjaan", "wali - pekerjaan"]) || null,
-    wali_penghasilan: pickField(["data wali - penghasilan", "wali - penghasilan"]) || null,
-    wali_nik: pickField(["data wali - nik", "wali - nik"]) || null,
-    rombel_saat_ini: pickField(["rombel saat ini", "rombel"]) || studentObj.kelas || null,
-    no_kk: pickField(["no kk", "no. kk"]) || null,
-    sekolah_asal: pickField(["sekolah asal"]) || null,
-    raw_dapodik: {
-      ...rawMap,
-      _id_siswa: seqCode,
-      _kode_qr: uniqueQr
-    },
-    updated_at: new Date().toISOString()
-  };
+create index IF not exists idx_dapodik_siswa_sekolah_id on public.dapodik_siswa using btree (sekolah_id) TABLESPACE pg_default;
 
-  if (schoolId) {
-    row.sekolah_id = schoolId;
-  }
-
-  return row;
-}
+create index IF not exists idx_dapodik_siswa_raw_gin on public.dapodik_siswa using gin (raw_dapodik) TABLESPACE pg_default;
 
 async function processBatchUploadSiswa() {
   if (parsedBatchStudents.length === 0) return alert("Belum ada data siswa yang terbaca.");
