@@ -6,6 +6,7 @@ const STATIC_ASSETS = [
   "./kartuqrcode.html",
   "./manifest.json",
   "./icon-sekolah.png",
+  "./pandu.png",
   "./css/styles.css",
   "./js/config.js",
   "./js/utils.js",
