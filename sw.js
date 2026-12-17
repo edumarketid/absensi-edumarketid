@@ -1,4 +1,4 @@
-const CACHE_NAME = "absensi-app-cache-v2.70";
+const CACHE_NAME = "absensi-app-cache-v2.71";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
