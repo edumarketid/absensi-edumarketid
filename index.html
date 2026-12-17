@@ -52,9 +52,12 @@
         <div class="flex-1 relative flex flex-col items-center justify-center p-4 bg-black">
           <div class="w-full h-full max-h-[420px] overflow-hidden rounded-2xl relative flex items-center justify-center bg-gray-800 border border-gray-700">
             <div id="reader" class="w-full h-full"></div>
-            <div id="camera-off-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 space-y-3 bg-gray-900 z-10">
-              <i class="fa-solid fa-camera text-gray-500 text-4xl"></i>
-              <p class="text-xs text-gray-400 font-semibold">Kamera Non-Aktif.<br>Klik "Nyalakan Kamera" untuk memindai QR.</p>
+            <div id="camera-off-placeholder" class="absolute inset-0 flex items-center justify-center p-2 bg-gray-900 z-10">
+              <img
+                src="./pandu.png"
+                alt="Siap Memindai Kehadiran"
+                class="w-full h-full max-w-[360px] object-cover rounded-2xl shadow-lg select-none"
+              >
             </div>
           </div>
           <div id="scan-frame-box" class="absolute w-64 h-64 pointer-events-none flex items-center justify-center z-20 hidden">
