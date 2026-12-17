@@ -28,6 +28,13 @@ function getActiveSchoolIdSafe() {
   return fromStorage || null;
 }
 
+function buildWaDeepLinkButtonSafe(waRecord = {}, labelText = "WA Wali") {
+  if (typeof renderWaDeepLinkButtonHtml !== "function") {
+    return "";
+  }
+  return renderWaDeepLinkButtonHtml(waRecord, labelText);
+}
+
 async function renderDashboardView() {
   if (!cachedStudents || cachedStudents.length === 0) {
     if (typeof loadStudentsView === "function") {
@@ -303,6 +310,7 @@ async function updateMonitoringDashboard() {
     if (matchStatus) {
       filteredActionStudents.push({
         student: std,
+        record: stdRec || null,
         status: targetStatus || (isPastSiangLimit ? "ALPA" : "BELUM"),
         isAbsented: !!targetStatus
       });
@@ -404,6 +412,7 @@ function renderMonitoringActionListFiltered(targetDate, studentItems, isPastLimi
   const container = document.getElementById("monitoring-student-action-list");
   const badgeEl = document.getElementById("monitoring-count-badge");
   const headerTitleEl = document.getElementById("monitoring-action-header-title");
+  const activeNpsn = getActiveNpsnSafe();
 
   headerTitleEl.innerText = "Daftar Siswa & Aksi Presensi";
   badgeEl.innerText = `${studentItems.length} Siswa Filtered`;
@@ -416,6 +425,7 @@ function renderMonitoringActionListFiltered(targetDate, studentItems, isPastLimi
 
   container.innerHTML = studentItems.map((item) => {
     const std = item.student;
+    const rec = item.record || {};
     const st = item.status;
 
     let badgeStyle = "bg-gray-100 text-gray-700";
@@ -426,16 +436,37 @@ function renderMonitoringActionListFiltered(targetDate, studentItems, isPastLimi
     else if (st === "KEGIATAN") badgeStyle = "bg-purple-100 text-purple-800";
     else if (st === "BELUM") badgeStyle = "bg-amber-50 text-amber-700 border border-amber-200";
 
+    const jamVal =
+      selectedSessionFilter === "SIANG"
+        ? (rec.jam_siang || rec.jam || "")
+        : (rec.jam_pagi || rec.jam || "");
+
+    const waBtnHtml = buildWaDeepLinkButtonSafe({
+      npsn: std.npsn || rec.npsn || activeNpsn || "",
+      id_siswa: std.id_siswa,
+      nisn: std.nisn || "",
+      nama: std.nama,
+      kelas: std.kelas,
+      tanggal: targetDate,
+      sesi: selectedSessionFilter || "",
+      jam: jamVal,
+      status_presensi: st,
+      catatan: rec.catatan || ""
+    }, "WA Wali");
+
     return `
       <div id="action-item-${std.id_siswa}" class="p-2.5 bg-slate-50 border border-gray-200 rounded-xl space-y-1.5 transition-all duration-300">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <div class="min-w-0 flex-1">
             <h5 class="font-bold text-xs text-gray-900 truncate">${std.nama}</h5>
             <p class="text-[10px] text-gray-500">${std.kelas} | ID: ${std.id_siswa}</p>
           </div>
-          <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full ${badgeStyle}">
-            ${st}
-          </span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${waBtnHtml}
+            <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full ${badgeStyle}">
+              ${st}
+            </span>
+          </div>
         </div>
         <div class="grid grid-cols-5 gap-1 pt-1">
           <button onclick="handleActionBtnClick('${std.id_siswa}', 'HADIR')" class="py-1 bg-emerald-600 text-white font-bold text-[9px] rounded-lg shadow-sm hover:opacity-90 active:scale-95 transition">Hadir</button>
@@ -682,6 +713,8 @@ async function renderTindakLanjutView() {
   const container = document.getElementById("tindak-lanjut-list-container");
   const selectedClassFilter = document.getElementById("tl-filter-class").value;
   const npsn = getActiveNpsnSafe();
+  const d = new Date();
+  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
   container.innerHTML = `<div class="text-center py-6 text-xs text-gray-400 font-bold"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Menganalisis riwayat absensi siswa...</div>`;
 
@@ -789,6 +822,18 @@ async function renderTindakLanjutView() {
     const isDone = item.isDone;
     const info = item.savedInfo;
 
+    const waBtnHtml = buildWaDeepLinkButtonSafe({
+      npsn: std.npsn || npsn || "",
+      id_siswa: std.id_siswa,
+      nisn: std.nisn || "",
+      nama: std.nama,
+      kelas: std.kelas,
+      tanggal: (info && info.tanggal) || todayStr,
+      sesi: "TINDAK LANJUT",
+      status_presensi: item.categoryText,
+      catatan: (info && info.catatan) || ""
+    }, "WA Wali");
+
     return `
       <div class="bg-white p-3.5 rounded-2xl border ${isDone ? "border-emerald-200 bg-emerald-50/20" : "border-rose-200 shadow-sm"} space-y-2">
         <div class="flex items-start justify-between gap-2">
@@ -813,6 +858,7 @@ async function renderTindakLanjutView() {
         ` : ""}
 
         <div class="pt-1 flex justify-end items-center gap-2 border-t border-gray-100">
+          ${waBtnHtml}
           ${!isDone ? `
             <button onclick="openTLActionModal('${std.id_siswa}', '${std.nama.replace(/'/g, "\\'")}', '${item.categoryText.replace(/'/g, "\\'")}')" class="px-3 py-1.5 bg-rose-600 text-white font-bold text-xs rounded-xl shadow-sm hover:bg-rose-700 active:scale-95 transition flex items-center gap-1.5">
               <i class="fa-solid fa-user-shield"></i> Tindak Lanjut
