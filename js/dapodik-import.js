@@ -19,6 +19,17 @@
     return s.replace(/\D/g, "");
   }
 
+  function normalizePhoneNumber(val) {
+    let digits = cleanCellString(val).replace(/\.0$/, "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("0")) {
+      digits = "62" + digits.slice(1);
+    } else if (digits.startsWith("8")) {
+      digits = "62" + digits;
+    }
+    return digits.length >= 10 ? digits : "";
+  }
+
   function isBinaryExcelFile(fileName) {
     const lower = String(fileName || "").toLowerCase();
     return lower.endsWith(".xlsx") || lower.endsWith(".xls") || lower.endsWith(".ods");
@@ -41,6 +52,7 @@
       jk: -1,
       kelas: -1,
       hp: -1,
+      waOrtu: -1,
       tempatLahir: -1,
       tanggalLahir: -1
     };
@@ -63,7 +75,24 @@
           h === "kelas" ||
           h.includes("tingkat")
       );
-      const hpIdx = normRow.findIndex((h) => h === "hp" || h.includes("no hp") || h.includes("telepon"));
+      const waOrtuIdx = normRow.findIndex(
+        (h) =>
+          h.includes("no wa ortu") ||
+          h.includes("wa ortu") ||
+          h.includes("no wa wali") ||
+          h.includes("wa wali") ||
+          h.includes("hp ortu") ||
+          h.includes("hp wali")
+      );
+      const hpIdx = normRow.findIndex(
+        (h) =>
+          h === "hp" ||
+          h.includes("no hp") ||
+          h.includes("nomor hp") ||
+          h.includes("telepon") ||
+          h.includes("telp") ||
+          h.includes("handphone")
+      );
       const tmptIdx = normRow.findIndex((h) => h.includes("tempat lahir"));
       const tglIdx = normRow.findIndex((h) => h.includes("tanggal lahir"));
 
@@ -76,6 +105,7 @@
           jk: jkIdx,
           kelas: kelasIdx,
           hp: hpIdx,
+          waOrtu: waOrtuIdx,
           tempatLahir: tmptIdx,
           tanggalLahir: tglIdx
         };
@@ -115,7 +145,10 @@
           ? "P"
           : jkRaw;
       const kelas = cleanCellString(colMap.kelas >= 0 ? row[colMap.kelas] : "") || "Umum";
-      const noHp = cleanCellString(colMap.hp >= 0 ? row[colMap.hp] : "");
+      const rawHp = cleanCellString(colMap.hp >= 0 ? row[colMap.hp] : "");
+      const rawWaOrtu = cleanCellString(colMap.waOrtu >= 0 ? row[colMap.waOrtu] : "");
+      const cleanHp = normalizePhoneNumber(rawHp) || rawHp;
+      const cleanWaOrtu = normalizePhoneNumber(rawWaOrtu || rawHp) || rawWaOrtu || cleanHp;
       const tmpt = cleanCellString(colMap.tempatLahir >= 0 ? row[colMap.tempatLahir] : "");
       const tgl = cleanCellString(colMap.tanggalLahir >= 0 ? row[colMap.tanggalLahir] : "");
 
@@ -131,12 +164,16 @@
         nipd,
         nisn,
         nama,
+        nama_lengkap: nama,
         nama_siswa: nama,
         jk,
         kelas,
         rombel: kelas,
-        no_hp: noHp,
+        no_hp: cleanHp,
+        no_wa_ortu: cleanWaOrtu,
         ttl,
+        status: "Aktif",
+        status_aktif: true,
         active: true
       });
     }
