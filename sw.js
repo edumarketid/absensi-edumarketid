@@ -1,4 +1,4 @@
-const CACHE_NAME = "absensi-app-cache-v2.69";
+const CACHE_NAME = "absensi-app-cache-v2.70";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
@@ -15,7 +15,6 @@ const STATIC_ASSETS = [
   "./js/scanner.js",
   "./js/monitoring.js",
   "./js/app.js",
-  "https://cdn.tailwindcss.com",
   "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css",
   "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js",
   "https://cdn.jsdelivr.net/npm/chart.js",
@@ -27,15 +26,17 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return Promise.all(
-        STATIC_ASSETS.map((url) =>
-          fetch(url)
+        STATIC_ASSETS.map((url) => {
+          const isExternal = url.startsWith("http://") || url.startsWith("https://");
+          const req = isExternal ? new Request(url, { mode: "no-cors" }) : url;
+          return fetch(req)
             .then((res) => {
-              if (res.ok || res.type === "opaque") {
+              if (res && (res.ok || res.type === "opaque")) {
                 return cache.put(url, res);
               }
             })
-            .catch((err) => console.log("Gagal cache aset:", url, err))
-        )
+            .catch((err) => console.log("Gagal cache aset:", url, err));
+        })
       );
     })
   );
