@@ -12,8 +12,8 @@ function markWaWaliSent(tanggal, sesi, idSiswa) {
   const store = getWaWaliSentStore();
   const key = `${tanggal}__${sesi}`;
   if (!Array.isArray(store[key])) store[key] = [];
-  const cleanId = String(idSiswa).trim().toUpperCase();
-  if (!store[key].includes(cleanId)) {
+  const cleanId = String(idSiswa || "").trim().toUpperCase();
+  if (cleanId && !store[key].includes(cleanId)) {
     store[key].push(cleanId);
   }
   localStorage.setItem(WA_WALI_SENT_STORE_KEY, JSON.stringify(store));
@@ -23,7 +23,20 @@ function isWaWaliSent(tanggal, sesi, idSiswa) {
   const store = getWaWaliSentStore();
   const key = `${tanggal}__${sesi}`;
   const list = Array.isArray(store[key]) ? store[key] : [];
-  return list.includes(String(idSiswa).trim().toUpperCase());
+  return list.includes(String(idSiswa || "").trim().toUpperCase());
+}
+
+function formatDateLocalSafe(rawDate) {
+  if (!rawDate) return "";
+  if (typeof formatCleanDateLocal === "function") {
+    try {
+      const res = formatCleanDateLocal(rawDate);
+      if (res) return String(res);
+    } catch (e) {}
+  }
+  const str = String(rawDate).trim();
+  const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : str;
 }
 
 function normalizeWaPhoneNumber(rawPhone) {
@@ -38,7 +51,7 @@ function normalizeWaPhoneNumber(rawPhone) {
   return digits.length >= 9 ? digits : "";
 }
 
-function extractStudentWaliPhone(std, rec = {}) {
+function extractStudentWaliPhone(std = {}, rec = {}) {
   const raw =
     std.no_hp_wali ||
     std.wali_hp ||
@@ -94,14 +107,22 @@ function buildWaUrlForWali(phone, message) {
 }
 
 async function getWaBroadcastCandidates(tanggal, sesi, kelasFilter = "ALL", onlyUnsent = false) {
-  const queueRecords = typeof getAllQueueFromDB === "function" ? await getAllQueueFromDB() : [];
-  const localHist = typeof getAllLocalHistoryFromDB === "function" ? await getAllLocalHistoryFromDB() : [];
+  let queueRecords = [];
+  let localHist = [];
+
+  if (typeof getAllQueueFromDB === "function") {
+    try { queueRecords = (await getAllQueueFromDB()) || []; } catch (e) {}
+  }
+  if (typeof getAllLocalHistoryFromDB === "function") {
+    try { localHist = (await getAllLocalHistoryFromDB()) || []; } catch (e) {}
+  }
+
   const todayList = typeof fetchedTodayAttendance !== "undefined" && Array.isArray(fetchedTodayAttendance) ? fetchedTodayAttendance : [];
   const histList = typeof fetchedAttendanceHistory !== "undefined" && Array.isArray(fetchedAttendanceHistory) ? fetchedAttendanceHistory : [];
   const studentsList = typeof cachedStudents !== "undefined" && Array.isArray(cachedStudents) ? cachedStudents : [];
 
   const dayRecords = [...todayList, ...histList, ...localHist, ...queueRecords].filter(
-    (r) => (typeof formatCleanDateLocal === "function" ? formatCleanDateLocal(r.tanggal) : r.tanggal) === tanggal
+    (r) => formatDateLocalSafe(r && r.tanggal) === tanggal
   );
 
   const activeStudents = studentsList.filter(
@@ -127,8 +148,6 @@ async function getWaBroadcastCandidates(tanggal, sesi, kelasFilter = "ALL", only
     }
 
     const effectiveStatus = rawStatus || (sesi === "SIANG" ? "BELUM TERCATAT SIANG" : "BELUM HADIR");
-
-    // Target: siswa yang belum hadir / alpa / bolos (bukan hadir/terlambat/izin/sakit/kegiatan)
     const needsAlert = ["BELUM HADIR", "BELUM TERCATAT SIANG", "BELUM", "ALPA", "BOLOS"].includes(effectiveStatus);
     if (!needsAlert) return;
 
@@ -157,6 +176,7 @@ async function getWaBroadcastCandidates(tanggal, sesi, kelasFilter = "ALL", only
 function ensureWaBroadcastModalExists() {
   if (document.getElementById("wa-wali-broadcast-modal")) return;
 
+  const viewport = document.getElementById("app-viewport-container") || document.body;
   const modalHtml = `
     <div id="wa-wali-broadcast-modal" class="absolute inset-0 bg-black/60 backdrop-blur-sm z-50 flex flex-col justify-end hidden">
       <div class="bg-white rounded-t-3xl p-4 space-y-3 shadow-2xl max-h-[88%] flex flex-col">
@@ -165,7 +185,7 @@ function ensureWaBroadcastModalExists() {
             <h3 class="font-bold text-gray-900 text-sm"><i class="fa-brands fa-whatsapp text-emerald-600 mr-1"></i> Kirim Presensi Ke Wali</h3>
             <p class="text-[10px] text-gray-500">Notifikasi Tahap 1 (Pagi) & Tahap 2 (Siang)</p>
           </div>
-          <button onclick="closeWaWaliBroadcastModal()" class="w-7 h-7 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center">
+          <button type="button" onclick="closeWaWaliBroadcastModal()" class="w-7 h-7 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center">
             <i class="fa-solid fa-xmark text-sm"></i>
           </button>
         </div>
@@ -192,7 +212,7 @@ function ensureWaBroadcastModalExists() {
 
         <div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
           <span id="wa-broadcast-summary" class="text-[11px] font-bold text-emerald-900">0 Target Terdeteksi</span>
-          <button onclick="sendNextUnsentWaWali()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold rounded-lg shadow-sm flex items-center gap-1">
+          <button type="button" onclick="sendNextUnsentWaWali()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold rounded-lg shadow-sm flex items-center gap-1">
             <i class="fa-solid fa-paper-plane"></i> Kirim Berikutnya
           </button>
         </div>
@@ -202,7 +222,7 @@ function ensureWaBroadcastModalExists() {
     </div>
   `;
 
-  document.body.insertAdjacentHTML("beforeend", modalHtml);
+  viewport.insertAdjacentHTML("beforeend", modalHtml);
 }
 
 function openWaWaliBroadcastModal(defaultSesi = "PAGI") {
@@ -224,8 +244,11 @@ function openWaWaliBroadcastModal(defaultSesi = "PAGI") {
     clsEl.innerHTML = `<option value="ALL">Semua</option>` + classes.map((c) => `<option value="${c}">${c}</option>`).join("");
   }
 
-  document.getElementById("wa-wali-broadcast-modal").classList.remove("hidden");
-  refreshWaWaliBroadcastList();
+  const modal = document.getElementById("wa-wali-broadcast-modal");
+  if (modal) {
+    modal.classList.remove("hidden");
+    refreshWaWaliBroadcastList();
+  }
 }
 
 function closeWaWaliBroadcastModal() {
@@ -261,7 +284,7 @@ async function refreshWaWaliBroadcastList() {
 
     const actionBtn = !item.phone
       ? `<span class="text-[10px] font-bold text-gray-400 bg-gray-100 px-2.5 py-1 rounded-lg">No. Kosong</span>`
-      : `<button onclick="launchSingleWaWali('${tanggal}', '${sesi}', '${item.id_siswa}', '${encodeURIComponent(item.waUrl)}')" class="px-2.5 py-1 ${item.sent ? "bg-slate-600" : "bg-emerald-600"} text-white text-[10px] font-bold rounded-lg shadow-sm flex items-center gap-1">
+      : `<button type="button" onclick="launchSingleWaWali('${tanggal}', '${sesi}', '${item.id_siswa}', '${encodeURIComponent(item.waUrl)}')" class="px-2.5 py-1 ${item.sent ? "bg-slate-600" : "bg-emerald-600"} text-white text-[10px] font-bold rounded-lg shadow-sm flex items-center gap-1">
            <i class="fa-brands fa-whatsapp"></i> ${item.sent ? "Kirim Ulang" : "Kirim WA"}
          </button>`;
 
