@@ -133,7 +133,7 @@ async function autoDownloadMasterStudents(targetDateStr) {
     // Hemat kuota: pilih kolom spesifik & filter langsung berdasarkan npsn aktif
     const { data: studentsData } = await supabaseClient
       .from("siswa")
-      .select("id, id_siswa, nisn, nama_lengkap, nama, kelas, ttl, no_hp, dapodik_data, status, active, npsn")
+      .select("id, id_siswa, nisn, nama_lengkap, nama, kelas, ttl, no_hp, no_wa_ortu, dapodik_data, status, status_aktif, npsn")
       .eq("npsn", schoolCtx.npsn);
 
     const { data: allAttendanceData } = await supabaseClient
@@ -210,15 +210,15 @@ async function autoDownloadMasterStudents(targetDateStr) {
           const kelasVal = s.kelas || "";
           const ttlVal = s.ttl || "-";
           const dapodikObj = s.dapodik_data && typeof s.dapodik_data === "object" ? s.dapodik_data : {};
-          const rawHp = s.no_hp || dapodikObj["HP"] || dapodikObj["Telepon"] || "";
+          const rawHp = s.no_wa_ortu || s.no_hp || dapodikObj["HP"] || dapodikObj["Telepon"] || "";
           const cleanHp = normalizePhoneForSync(rawHp);
           const statusVal = s.status;
           let activeBool = true;
 
           if (statusVal !== undefined && statusVal !== null) {
             activeBool = statusVal === "Aktif" || statusVal === true || String(statusVal).toLowerCase() === "true";
-          } else if (s.active !== undefined) {
-            activeBool = parseBool(s.active, true);
+          } else if (s.status_aktif !== undefined) {
+            activeBool = typeof parseBool === "function" ? parseBool(s.status_aktif, true) : Boolean(s.status_aktif);
           }
 
           return {
@@ -230,6 +230,7 @@ async function autoDownloadMasterStudents(targetDateStr) {
             kelas: String(kelasVal).trim(),
             ttl: String(ttlVal).trim(),
             no_hp: cleanHp,
+            no_wa_ortu: normalizePhoneForSync(s.no_wa_ortu || ""),
             dapodik_data: dapodikObj,
             active: activeBool
           };
