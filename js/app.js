@@ -1083,23 +1083,25 @@ function renderMenuModalGrid() {
     { label: "Laporan Rekap", icon: "fa-file-invoice", color: "blue", action: "bukaHalamanLaporan()", adminOnly: true },
     { label: "Cetak QR Code", icon: "fa-print", color: "indigo", action: "bukaHalamanCetakQR()", adminOnly: true },
     { label: "Ganti PIN Sekolah", icon: "fa-key", color: "amber", action: "openChangeSchoolPinModal()", adminOnly: true },
+    { label: "Kirim Presensi Ke Wali", icon: "fa-brands fa-whatsapp", color: "emerald", action: "openWaWaliBroadcastModal('PAGI')", adminOnly: false },
     { label: "Tentang Aplikasi", icon: "fa-circle-info", color: "teal", action: "toggleView('about')", adminOnly: false },
     { label: "Pengaturan", icon: "fa-gear", color: "purple", action: "toggleView('settings')", adminOnly: true }
   ];
 
   const htmlContent = items.map((item) => {
     const isDisabled = item.adminOnly && !isAdmin;
+    const iconPrefix = String(item.icon || "").startsWith("fa-brands ") ? "" : "fa-solid ";
     if (isDisabled) {
       return `
         <div onclick="alert('Menu khusus Admin! Silakan login admin terlebih dahulu.')" class="p-3 bg-gray-100 border border-gray-200 rounded-2xl flex flex-col items-center justify-center gap-1.5 opacity-50 cursor-not-allowed">
-          <i class="fa-solid ${item.icon} text-xl text-gray-400"></i>
+          <i class="${iconPrefix}${item.icon} text-xl text-gray-400"></i>
           <span class="text-xs font-bold text-gray-500">${item.label}</span>
         </div>
       `;
     }
     return `
       <button onclick="toggleMenuModal(); ${item.action};" class="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col items-center justify-center gap-1.5 hover:bg-${item.color}-50 transition">
-        <i class="fa-solid ${item.icon} text-xl text-${item.color}-600"></i>
+        <i class="${iconPrefix}${item.icon} text-xl text-${item.color}-600"></i>
         <span class="text-xs font-bold text-gray-800">${item.label}</span>
       </button>
     `;
