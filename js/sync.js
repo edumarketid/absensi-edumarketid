@@ -47,6 +47,26 @@ function normalizePhoneForSync(rawPhone) {
   return digits.length >= 10 ? digits : "";
 }
 
+function normalizeJkForSync(student, dapodikObj = {}) {
+  if (typeof normalizeGenderLP === "function") {
+    const normalized = normalizeGenderLP({ ...student, dapodik_data: dapodikObj });
+    if (normalized) return normalized;
+  }
+
+  const raw = String(
+    (student && (student.jk || student.jenis_kelamin || student.gender)) ||
+      dapodikObj["JK"] ||
+      dapodikObj["Jenis Kelamin"] ||
+      ""
+  )
+    .trim()
+    .toLowerCase();
+
+  if (["l", "lk", "laki-laki", "laki", "male", "m"].includes(raw)) return "L";
+  if (["p", "pr", "perempuan", "wanita", "female", "f"].includes(raw)) return "P";
+  return "";
+}
+
 async function resolveSiswaUuidMapForSync(npsn, schoolId, queueData) {
   const map = new Map();
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -133,7 +153,7 @@ async function autoDownloadMasterStudents(targetDateStr) {
     // Hemat kuota: pilih kolom spesifik & filter langsung berdasarkan npsn aktif
     const { data: studentsData } = await supabaseClient
       .from("siswa")
-      .select("id, id_siswa, nisn, nama_lengkap, nama, kelas, ttl, no_hp, no_wa_ortu, dapodik_data, status, status_aktif, npsn")
+      .select("id, id_siswa, nisn, nama_lengkap, nama, kelas, jk, ttl, no_hp, no_wa_ortu, dapodik_data, status, status_aktif, npsn")
       .eq("npsn", schoolCtx.npsn);
 
     const { data: allAttendanceData } = await supabaseClient
@@ -210,6 +230,7 @@ async function autoDownloadMasterStudents(targetDateStr) {
           const kelasVal = s.kelas || "";
           const ttlVal = s.ttl || "-";
           const dapodikObj = s.dapodik_data && typeof s.dapodik_data === "object" ? s.dapodik_data : {};
+          const jkVal = normalizeJkForSync(s, dapodikObj);
           const rawHp = s.no_wa_ortu || s.no_hp || dapodikObj["HP"] || dapodikObj["Telepon"] || "";
           const cleanHp = normalizePhoneForSync(rawHp);
           const statusVal = s.status;
@@ -228,6 +249,7 @@ async function autoDownloadMasterStudents(targetDateStr) {
             nisn: String(nisnVal).trim(),
             nama: String(namaVal).trim(),
             kelas: String(kelasVal).trim(),
+            jk: jkVal,
             ttl: String(ttlVal).trim(),
             no_hp: cleanHp,
             no_wa_ortu: normalizePhoneForSync(s.no_wa_ortu || ""),
@@ -237,6 +259,10 @@ async function autoDownloadMasterStudents(targetDateStr) {
         })
         .filter((s) => s.id_siswa);
 
+      if (typeof cachedStudents !== "undefined") {
+        cachedStudents = normalizedStudents;
+      }
+
       if (db) {
         const tx = db.transaction("students", "readwrite");
         const store = tx.objectStore("students");
@@ -244,6 +270,7 @@ async function autoDownloadMasterStudents(targetDateStr) {
         normalizedStudents.forEach((s) => store.put(s));
         tx.oncomplete = () => {
           if (typeof loadStudentsView === "function") loadStudentsView();
+          if (typeof renderDashboardView === "function") renderDashboardView();
         };
       }
     }
@@ -420,3 +447,6 @@ async function syncQueueToGAS() {
     alert("Terjadi kesalahan saat pengiriman data.");
   }
 }
+```[cite: 2]
+
+Setelah disimpan di `sync.js`, naikkan versi `CACHE_NAME` di `sw.js` lalu *hard refresh* di HP agar perubahan langsung aktif.
