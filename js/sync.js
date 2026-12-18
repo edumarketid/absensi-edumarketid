@@ -193,7 +193,7 @@ async function autoDownloadMasterStudents(targetDateStr) {
         const prinNameInput = document.getElementById("input-principal-name");
         const prinNipInput = document.getElementById("input-principal-nip");
 
-        if (headerEl) headerEl.innerText = `${schoolName} (${academicYear})`;
+        if (headerEl) headerEl.innerText = schoolName;
         if (nameInput) nameInput.value = schoolName;
         if (yearInput) yearInput.value = academicYear;
         if (prinNameInput) prinNameInput.value = principalName;
