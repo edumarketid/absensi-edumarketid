@@ -230,15 +230,15 @@ function applySchoolIdentityToUI() {
   const nipInput = findPrincipalNipInputElement();
 
   if (headerEl) {
-    const periodLabel = `${academicYear} • ${semesterVal}`;
-    if (pinVerified && schoolName) {
-      headerEl.innerText = `${schoolName} (${periodLabel})`;
-    } else if (pinVerified && npsn) {
-      headerEl.innerText = `NPSN ${npsn} (${periodLabel})`;
-    } else {
-      headerEl.innerText = "Input PIN Sekolah";
-    }
+  const periodLabel = `${academicYear} • ${semesterVal}`;
+  if (pinVerified && schoolName) {
+    headerEl.innerText = schoolName;
+  } else if (pinVerified && npsn) {
+    headerEl.innerText = `NPSN ${npsn}`;
+  } else {
+    headerEl.innerText = "Input PIN Sekolah";
   }
+}
 
   if (nameInput) nameInput.value = pinVerified ? (schoolName || (npsn ? `NPSN ${npsn}` : "")) : "";
   if (yearInput) yearInput.value = academicYear;
