@@ -447,6 +447,3 @@ async function syncQueueToGAS() {
     alert("Terjadi kesalahan saat pengiriman data.");
   }
 }
-```[cite: 2]
-
-Setelah disimpan di `sync.js`, naikkan versi `CACHE_NAME` di `sw.js` lalu *hard refresh* di HP agar perubahan langsung aktif.
