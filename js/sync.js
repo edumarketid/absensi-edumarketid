@@ -153,7 +153,7 @@ async function autoDownloadMasterStudents(targetDateStr) {
     // Hemat kuota: pilih kolom spesifik & filter langsung berdasarkan npsn aktif
     const { data: studentsData } = await supabaseClient
       .from("siswa")
-      .select("id, id_siswa, nisn, nama_lengkap, nama, kelas, jk, ttl, no_hp, no_wa_ortu, dapodik_data, status, status_aktif, npsn")
+      .select("id, id_siswa, nis, nisn, nama_lengkap, nama, kelas, jk, ttl, no_hp, no_wa_ortu, dapodik_data, status, status_aktif, npsn")
       .eq("npsn", schoolCtx.npsn);
 
     const { data: allAttendanceData } = await supabaseClient
@@ -225,11 +225,17 @@ async function autoDownloadMasterStudents(targetDateStr) {
       const normalizedStudents = studentsData
         .map((s) => {
           const id = s.id_siswa || s.id || "";
+          const dapodikObj = s.dapodik_data && typeof s.dapodik_data === "object" ? s.dapodik_data : {};
+          const nisVal =
+            s.nis ||
+            dapodikObj["NIPD"] ||
+            dapodikObj["nipd"] ||
+            dapodikObj["NIS"] ||
+            "";
           const nisnVal = s.nisn || "-";
           const namaVal = s.nama_lengkap || s.nama || "";
           const kelasVal = s.kelas || "";
           const ttlVal = s.ttl || "-";
-          const dapodikObj = s.dapodik_data && typeof s.dapodik_data === "object" ? s.dapodik_data : {};
           const jkVal = normalizeJkForSync(s, dapodikObj);
           const rawHp = s.no_wa_ortu || s.no_hp || dapodikObj["HP"] || dapodikObj["Telepon"] || "";
           const cleanHp = normalizePhoneForSync(rawHp);
@@ -246,6 +252,7 @@ async function autoDownloadMasterStudents(targetDateStr) {
             db_id: s.id || null,
             npsn: s.npsn || schoolCtx.npsn,
             id_siswa: String(id).trim(),
+            nis: String(nisVal).trim(),
             nisn: String(nisnVal).trim(),
             nama: String(namaVal).trim(),
             kelas: String(kelasVal).trim(),
