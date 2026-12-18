@@ -3122,6 +3122,8 @@ window.onload = async () => {
   populateClassDropdowns();
   refreshRealtimeSessionUI();
 };
+
+
 function normalizeGenderLP(student) {
   const dapodikObj =
     student && student.dapodik_data && typeof student.dapodik_data === "object"
@@ -3131,6 +3133,7 @@ function normalizeGenderLP(student) {
   const raw = String(
     (student && (student.jk || student.jenis_kelamin || student.gender)) ||
       dapodikObj["JK"] ||
+      dapodikObj["jk"] ||
       dapodikObj["Jenis Kelamin"] ||
       ""
   )
@@ -3142,13 +3145,38 @@ function normalizeGenderLP(student) {
   return "";
 }
 
+async function getStudentsForDashboardSummary(students = []) {
+  if (Array.isArray(students) && students.length > 0) return students;
+
+  if (typeof cachedStudents !== "undefined" && Array.isArray(cachedStudents) && cachedStudents.length > 0) {
+    return cachedStudents;
+  }
+
+  if (typeof db !== "undefined" && db) {
+    try {
+      const rows = await new Promise((resolve) => {
+        const tx = db.transaction("students", "readonly");
+        const req = tx.objectStore("students").getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+      if (Array.isArray(rows) && rows.length > 0) {
+        if (typeof cachedStudents !== "undefined") cachedStudents = rows;
+        return rows;
+      }
+    } catch (_) {}
+  }
+
+  return [];
+}
+
 async function fetchStudentsGenderFromSupabase(students = []) {
   if (
+    !Array.isArray(students) ||
+    students.length === 0 ||
     !navigator.onLine ||
     typeof supabaseClient === "undefined" ||
-    !supabaseClient ||
-    !Array.isArray(students) ||
-    students.length === 0
+    !supabaseClient
   ) {
     return students;
   }
@@ -3243,17 +3271,25 @@ function buildClassGenderSummary(students = []) {
   };
 }
 
+let __dashboardSummaryRenderSeq = 0;
+
 async function renderDashboardClassSummary(students = [], containerId = "dashboard-class-summary") {
   const container = document.getElementById(containerId);
   if (!container) return;
 
-  const enrichedStudents = await fetchStudentsGenderFromSupabase(students);
-  const { rows, totals } = buildClassGenderSummary(enrichedStudents);
+  const seq = ++__dashboardSummaryRenderSeq;
+  const baseStudents = await getStudentsForDashboardSummary(students);
+  if (seq !== __dashboardSummaryRenderSeq) return;
 
-  if (rows.length === 0) {
+  if (baseStudents.length === 0) {
     container.innerHTML = `<p class="text-xs text-gray-500 text-center py-4">Belum ada data siswa.</p>`;
     return;
   }
+
+  const enrichedStudents = await fetchStudentsGenderFromSupabase(baseStudents);
+  if (seq !== __dashboardSummaryRenderSeq) return;
+
+  const { rows, totals } = buildClassGenderSummary(enrichedStudents);
 
   const classCardsHtml = rows
     .map(
@@ -3286,4 +3322,15 @@ async function renderDashboardClassSummary(students = [], containerId = "dashboa
       </div>
     </div>
   `;
+}
+
+if (typeof renderDashboardView === "function" && !window.__eduhadirSummaryWrapped) {
+  window.__eduhadirSummaryWrapped = true;
+  const __origRenderDashboardView = renderDashboardView;
+  renderDashboardView = function (...args) {
+    const res = __origRenderDashboardView.apply(this, args);
+    const src = typeof cachedStudents !== "undefined" ? cachedStudents : [];
+    renderDashboardClassSummary(src, "dashboard-class-summary");
+    return res;
+  };
 }
