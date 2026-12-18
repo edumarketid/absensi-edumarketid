@@ -50,13 +50,13 @@
      <!-- SCANNER -->
       <main id="view-scanner" class="h-full flex flex-col justify-between bg-gray-900 overflow-hidden">
         <div class="flex-1 relative flex flex-col items-center justify-center p-4 bg-black">
-          <div class="w-full h-full max-h-[420px] overflow-hidden rounded-2xl relative flex items-center justify-center bg-gray-800 border border-gray-700">
+          <div class="w-full max-w-[380px] aspect-square overflow-hidden rounded-2xl relative flex items-center justify-center bg-[#061539] border border-blue-950/60 shadow-lg">
             <div id="reader" class="w-full h-full"></div>
-             <div id="camera-off-placeholder" class="absolute inset-0 overflow-hidden rounded-2xl bg-[#061539] flex items-center justify-center p-1.5 z-10">
+            <div id="camera-off-placeholder" class="absolute inset-0 overflow-hidden rounded-2xl bg-[#061539] flex items-center justify-center z-10">
               <img
                 src="./pandu.png"
                 alt="Siap Memindai Kehadiran"
-                class="max-w-full max-h-full object-contain rounded-xl select-none"
+                class="w-full h-full object-cover rounded-2xl select-none"
               >
             </div>
           </div>
@@ -90,6 +90,7 @@
             </button>
           </div>
         </div>
+      </main>
 
         <!-- FOOTER QUEUE & TOMBOL KIRIM -->
         <div class="bg-white p-3 border-t border-gray-100 flex items-center justify-between shadow-sm z-20">
