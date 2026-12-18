@@ -3122,3 +3122,168 @@ window.onload = async () => {
   populateClassDropdowns();
   refreshRealtimeSessionUI();
 };
+function normalizeGenderLP(student) {
+  const dapodikObj =
+    student && student.dapodik_data && typeof student.dapodik_data === "object"
+      ? student.dapodik_data
+      : {};
+
+  const raw = String(
+    (student && (student.jk || student.jenis_kelamin || student.gender)) ||
+      dapodikObj["JK"] ||
+      dapodikObj["Jenis Kelamin"] ||
+      ""
+  )
+    .trim()
+    .toLowerCase();
+
+  if (["l", "lk", "laki-laki", "laki", "male", "m"].includes(raw)) return "L";
+  if (["p", "pr", "perempuan", "wanita", "female", "f"].includes(raw)) return "P";
+  return "";
+}
+
+async function fetchStudentsGenderFromSupabase(students = []) {
+  if (
+    !navigator.onLine ||
+    typeof supabaseClient === "undefined" ||
+    !supabaseClient ||
+    !Array.isArray(students) ||
+    students.length === 0
+  ) {
+    return students;
+  }
+
+  const npsn =
+    (typeof ACTIVE_NPSN !== "undefined" && ACTIVE_NPSN) ||
+    localStorage.getItem("SCHOOL_NPSN") ||
+    localStorage.getItem("EDUMARKET_NPSN") ||
+    "";
+
+  if (!npsn) return students;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("siswa")
+      .select("id, id_siswa, nisn, jk")
+      .eq("npsn", npsn);
+
+    if (error || !Array.isArray(data) || data.length === 0) return students;
+
+    const jkById = new Map();
+    const jkByNisn = new Map();
+
+    data.forEach((row) => {
+      const jkClean = normalizeGenderLP(row);
+      if (!jkClean) return;
+      if (row.id) jkById.set(String(row.id).trim(), jkClean);
+      if (row.id_siswa) jkById.set(String(row.id_siswa).trim(), jkClean);
+      if (row.nisn) jkByNisn.set(String(row.nisn).trim(), jkClean);
+    });
+
+    return students.map((st) => {
+      if (!st) return st;
+      const existingJk = normalizeGenderLP(st);
+      if (existingJk) return { ...st, jk: existingJk };
+
+      const matchedJk =
+        jkById.get(String(st.db_id || st.id || st.id_siswa || "").trim()) ||
+        jkByNisn.get(String(st.nisn || "").trim()) ||
+        "";
+
+      return matchedJk ? { ...st, jk: matchedJk } : st;
+    });
+  } catch (_) {
+    return students;
+  }
+}
+
+function buildClassGenderSummary(students = []) {
+  const map = new Map();
+  let totalL = 0;
+  let totalP = 0;
+  let totalUnknown = 0;
+
+  students.forEach((st) => {
+    if (!st || st.active === false) return;
+
+    const kelas = String(st.kelas || "Tanpa Kelas").trim() || "Tanpa Kelas";
+    const gender = normalizeGenderLP(st);
+
+    if (!map.has(kelas)) {
+      map.set(kelas, { kelas, total: 0, l: 0, p: 0, unknown: 0 });
+    }
+
+    const row = map.get(kelas);
+    row.total += 1;
+
+    if (gender === "L") {
+      row.l += 1;
+      totalL += 1;
+    } else if (gender === "P") {
+      row.p += 1;
+      totalP += 1;
+    } else {
+      row.unknown += 1;
+      totalUnknown += 1;
+    }
+  });
+
+  const rows = Array.from(map.values()).sort((a, b) =>
+    a.kelas.localeCompare(b.kelas, "id", { numeric: true })
+  );
+
+  return {
+    rows,
+    totals: {
+      total: totalL + totalP + totalUnknown,
+      l: totalL,
+      p: totalP,
+      unknown: totalUnknown
+    }
+  };
+}
+
+async function renderDashboardClassSummary(students = [], containerId = "dashboard-class-summary") {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const enrichedStudents = await fetchStudentsGenderFromSupabase(students);
+  const { rows, totals } = buildClassGenderSummary(enrichedStudents);
+
+  if (rows.length === 0) {
+    container.innerHTML = `<p class="text-xs text-gray-500 text-center py-4">Belum ada data siswa.</p>`;
+    return;
+  }
+
+  const classCardsHtml = rows
+    .map(
+      (r) => `
+      <div class="flex items-center justify-between px-3 py-2 rounded-xl border border-gray-200 bg-white">
+        <div>
+          <div class="text-xs font-bold text-gray-800">${r.kelas}</div>
+          <div class="text-[11px] text-gray-500">Total: ${r.total} siswa</div>
+        </div>
+        <div class="flex items-center gap-1.5 text-[11px] font-semibold">
+          <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">L: ${r.l}</span>
+          <span class="px-2 py-0.5 rounded-full bg-pink-50 text-pink-700 border border-pink-200">P: ${r.p}</span>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  container.innerHTML = `
+    <div class="space-y-2">
+      <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-900 text-white">
+        <span class="text-xs font-bold">Keseluruhan (${totals.total} Siswa)</span>
+        <div class="flex items-center gap-2 text-xs font-extrabold">
+          <span class="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30">L: ${totals.l}</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-400/30">P: ${totals.p}</span>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 gap-2">
+        ${classCardsHtml}
+      </div>
+    </div>
+  `;
+}
