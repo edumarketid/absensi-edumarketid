@@ -2475,6 +2475,11 @@ function openEditStudentModal(idSiswa) {
   const { nisnEl, nisNipdEl } = ensureEditStudentFormControls();
   const currentNisNipd = String(std.nipd || std.nis || "").trim();
   const currentNisn = String(std.nisn || "").trim();
+  const editJkEl = document.getElementById("edit-modal-jk");
+  const normalizedJk =
+    typeof normalizeGenderLP === "function"
+      ? normalizeGenderLP(std)
+      : String(std.jk || "").trim().toUpperCase();
 
   document.getElementById("edit-modal-id-siswa").value = std.id_siswa;
   document.getElementById("edit-modal-nama").value = std.nama || "";
@@ -2487,6 +2492,9 @@ function openEditStudentModal(idSiswa) {
   }
 
   document.getElementById("edit-modal-kelas").value = std.kelas || "";
+  if (editJkEl) {
+    editJkEl.value = normalizedJk === "L" || normalizedJk === "P" ? normalizedJk : "";
+  }
   document.getElementById("edit-modal-ttl").value = std.ttl || "";
   document.getElementById("edit-modal-status-toggle").checked = std.active === undefined || std.active === true;
 
@@ -2505,6 +2513,8 @@ async function saveEditStudentDetails() {
   const rawNisNipd = String((nisNipdEl && nisNipdEl.value) || "").trim();
   const rawNisn = String((nisnEl && nisnEl.value) || "").trim();
   const kelas = document.getElementById("edit-modal-kelas").value.trim();
+  const editJkEl = document.getElementById("edit-modal-jk");
+  const rawJk = editJkEl ? String(editJkEl.value || "").trim().toUpperCase() : "";
   const ttl = document.getElementById("edit-modal-ttl").value.trim();
   const isActive = document.getElementById("edit-modal-status-toggle").checked;
   const btnSave = document.getElementById("btn-save-edit-student");
@@ -2518,6 +2528,11 @@ async function saveEditStudentDetails() {
     const { padLen } = extractSequenceNumberInfo(cachedStudents);
     const cleanNisNipd = rawNisNipd || String(std.nipd || std.nis || "").trim() || "-";
     const cleanNisn = rawNisn || String(std.nisn || "").trim() || "-";
+    const existingJk =
+      typeof normalizeGenderLP === "function"
+        ? normalizeGenderLP(std)
+        : String(std.jk || "").trim().toUpperCase();
+    const cleanJk = rawJk === "L" || rawJk === "P" ? rawJk : (existingJk === "L" || existingJk === "P" ? existingJk : "");
     const uniqueQr = buildUniqueQrCode(npsn, std.id_siswa, padLen);
 
     std.nama = nama;
@@ -2525,6 +2540,7 @@ async function saveEditStudentDetails() {
     std.nipd = cleanNisNipd === "-" ? "" : cleanNisNipd;
     std.nisn = cleanNisn;
     std.kelas = kelas;
+    std.jk = cleanJk;
     std.ttl = ttl;
     std.active = isActive;
     std.kode_qr = uniqueQr;
@@ -2542,6 +2558,9 @@ async function saveEditStudentDetails() {
       renderEditStudentsList();
       loadStudentsView();
       populateClassDropdowns();
+      if (typeof renderDashboardClassSummary === "function") {
+        renderDashboardClassSummary(cachedStudents, "dashboard-class-summary");
+      }
 
       if (navigator.onLine && npsn) {
         try {
@@ -2555,6 +2574,7 @@ async function saveEditStudentDetails() {
               nama_lengkap: std.nama,
               nama: std.nama,
               kelas: std.kelas,
+              jk: cleanJk || null,
               ttl: std.ttl,
               status: std.active ? "Aktif" : "Non-Aktif",
               kode_qr: uniqueQr,
