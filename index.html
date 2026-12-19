@@ -190,20 +190,22 @@
 
         <!-- HASIL SCAN -->
         <main id="view-success" class="p-4 lg:p-6 hidden">
-          <div id="status-card-box" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center shadow-sm space-y-2">
-            <h3 id="res-nama" class="font-bold text-gray-900 text-lg truncate">-</h3>
-            <p class="text-xs text-gray-600">NISN: <span id="res-nisn" class="font-bold">-</span> | Kelas: <span id="res-kelas" class="font-bold">-</span></p>
-            <div id="res-badge-box" class="text-emerald-600 font-extrabold text-xl"><i id="res-icon" class="fa-solid fa-circle-check"></i> <span id="res-presensi-status">HADIR</span></div>
-            <p class="text-xs text-emerald-700"><i class="fa-regular fa-clock"></i> <span id="res-jam-scan">00:00:00</span></p>
+          <div class="lg:max-w-xl lg:mx-auto">
+            <div id="status-card-box" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 lg:p-6 text-center shadow-sm space-y-2">
+              <h3 id="res-nama" class="font-bold text-gray-900 text-lg lg:text-xl truncate">-</h3>
+              <p class="text-xs lg:text-sm text-gray-600">NISN: <span id="res-nisn" class="font-bold">-</span> | Kelas: <span id="res-kelas" class="font-bold">-</span></p>
+              <div id="res-badge-box" class="text-emerald-600 font-extrabold text-xl lg:text-2xl"><i id="res-icon" class="fa-solid fa-circle-check"></i> <span id="res-presensi-status">HADIR</span></div>
+              <p class="text-xs lg:text-sm text-emerald-700"><i class="fa-regular fa-clock"></i> <span id="res-jam-scan">00:00:00</span></p>
+            </div>
+            <button onclick="nextScanAndAutoStartCamera()" class="w-full mt-4 bg-blue-600 text-white font-semibold py-3.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-md">
+              <i class="fa-solid fa-qrcode"></i> Scan Siswa Berikutnya
+            </button>
           </div>
-          <button onclick="nextScanAndAutoStartCamera()" class="w-full mt-4 bg-blue-600 text-white font-semibold py-3.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow-md">
-            <i class="fa-solid fa-qrcode"></i> Scan Siswa Berikutnya
-          </button>
         </main>
 
         <!-- DASHBOARD UTAMA -->
         <main id="view-dashboard" class="p-4 lg:p-6 space-y-4 hidden pb-8">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 class="font-bold text-lg lg:text-xl text-gray-900">Dashboard Utama</h2>
               <p class="text-xs text-gray-500">Ringkasan Eksekutif &amp; Filter Status Siswa</p>
@@ -211,65 +213,67 @@
             <input type="date" id="dashboard-date-filter" onchange="renderDashboardView()" class="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-blue-900 shadow-sm">
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-4 rounded-2xl shadow-sm flex flex-col justify-center">
+          <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-12 gap-2.5 lg:gap-4">
+            <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-4 lg:p-5 rounded-2xl shadow-sm flex flex-col justify-center lg:col-span-4">
               <span class="block text-[11px] font-medium opacity-80">Tingkat Kehadiran (Status Akhir)</span>
-              <span id="dash-pct-total" class="text-3xl font-black mt-1">0%</span>
+              <span id="dash-pct-total" class="text-3xl lg:text-4xl font-black mt-1">0%</span>
               <span id="dash-pct-sub" class="block text-[11px] opacity-80 mt-1">0 dari 0 Siswa</span>
             </div>
 
-            <div class="sm:col-span-2 bg-white border border-gray-200 p-3 rounded-2xl shadow-sm grid grid-cols-3 gap-2 text-center">
-              <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2.5">
+            <div class="sm:col-span-2 lg:col-span-8 bg-white border border-gray-200 p-3 lg:p-4 rounded-2xl shadow-sm grid grid-cols-3 gap-2 text-center">
+              <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-emerald-700">HADIR</span>
-                <span id="dash-count-hadir" class="text-lg font-black text-emerald-800">0</span>
+                <span id="dash-count-hadir" class="text-lg lg:text-xl font-black text-emerald-800">0</span>
               </div>
-              <div class="bg-amber-50 border border-amber-100 rounded-xl p-2.5">
+              <div class="bg-amber-50 border border-amber-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-amber-700">TERLAMBAT</span>
-                <span id="dash-count-terlambat" class="text-lg font-black text-amber-800">0</span>
+                <span id="dash-count-terlambat" class="text-lg lg:text-xl font-black text-amber-800">0</span>
               </div>
-              <div class="bg-red-50 border border-red-100 rounded-xl p-2.5">
+              <div class="bg-red-50 border border-red-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-red-700">ALPA</span>
-                <span id="dash-count-alpa" class="text-lg font-black text-red-800">0</span>
+                <span id="dash-count-alpa" class="text-lg lg:text-xl font-black text-red-800">0</span>
               </div>
-              <div class="bg-rose-50 border border-rose-100 rounded-xl p-2.5">
+              <div class="bg-rose-50 border border-rose-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-rose-700">BOLOS</span>
-                <span id="dash-count-bolos" class="text-lg font-black text-rose-800">0</span>
+                <span id="dash-count-bolos" class="text-lg lg:text-xl font-black text-rose-800">0</span>
               </div>
-              <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-2.5">
+              <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-indigo-700">IZIN/SAKIT</span>
-                <span id="dash-count-izinsakit" class="text-lg font-black text-indigo-800">0</span>
+                <span id="dash-count-izinsakit" class="text-lg lg:text-xl font-black text-indigo-800">0</span>
               </div>
-              <div class="bg-purple-50 border border-purple-100 rounded-xl p-2.5">
+              <div class="bg-purple-50 border border-purple-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-purple-700">KEGIATAN</span>
-                <span id="dash-count-kegiatan" class="text-lg font-black text-purple-800">0</span>
+                <span id="dash-count-kegiatan" class="text-lg lg:text-xl font-black text-purple-800">0</span>
               </div>
             </div>
           </div>
 
-          <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-2">
-            <h3 class="font-bold text-xs lg:text-sm text-gray-800 border-b border-gray-100 pb-2"><i class="fa-solid fa-school text-indigo-600"></i> Ringkasan Per Kelas</h3>
-            <div id="dashboard-class-summary" class="space-y-1.5 max-h-56 overflow-y-auto no-scrollbar pr-0.5"></div>
-          </div>
-
-          <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-2.5">
-            <h3 class="font-bold text-xs lg:text-sm text-gray-800 border-b border-gray-100 pb-2"><i class="fa-solid fa-filter text-emerald-600"></i> Daftar Siswa Berdasarkan Status</h3>
-            <div class="grid grid-cols-2 gap-2">
-              <select id="dash-filter-class" onchange="renderDashboardStudentTable()" class="px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-700">
-                <option value="ALL">Semua Kelas</option>
-              </select>
-              <select id="dash-filter-status" onchange="renderDashboardStudentTable()" class="px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-700">
-                <option value="ALL">Semua Status</option>
-                <option value="HADIR">Hadir</option>
-                <option value="TERLAMBAT">Terlambat</option>
-                <option value="ALPA">Alpa</option>
-                <option value="IZIN">Izin</option>
-                <option value="SAKIT">Sakit</option>
-                <option value="KEGIATAN">Kegiatan</option>
-                <option value="BOLOS">Bolos</option>
-              </select>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-2 lg:col-span-5">
+              <h3 class="font-bold text-xs lg:text-sm text-gray-800 border-b border-gray-100 pb-2"><i class="fa-solid fa-school text-indigo-600"></i> Ringkasan Per Kelas</h3>
+              <div id="dashboard-class-summary" class="space-y-1.5 max-h-56 lg:max-h-[440px] overflow-y-auto no-scrollbar pr-0.5"></div>
             </div>
-            <input type="text" id="dash-search-student" onkeyup="renderDashboardStudentTable()" placeholder="Cari nama siswa..." class="w-full px-3.5 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm">
-            <div id="dash-student-table-container" class="space-y-1.5 max-h-72 overflow-y-auto no-scrollbar pr-0.5"></div>
+
+            <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-2.5 lg:col-span-7">
+              <h3 class="font-bold text-xs lg:text-sm text-gray-800 border-b border-gray-100 pb-2"><i class="fa-solid fa-filter text-emerald-600"></i> Daftar Siswa Berdasarkan Status</h3>
+              <div class="grid grid-cols-2 lg:grid-cols-3 gap-2">
+                <select id="dash-filter-class" onchange="renderDashboardStudentTable()" class="px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-700">
+                  <option value="ALL">Semua Kelas</option>
+                </select>
+                <select id="dash-filter-status" onchange="renderDashboardStudentTable()" class="px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-700">
+                  <option value="ALL">Semua Status</option>
+                  <option value="HADIR">Hadir</option>
+                  <option value="TERLAMBAT">Terlambat</option>
+                  <option value="ALPA">Alpa</option>
+                  <option value="IZIN">Izin</option>
+                  <option value="SAKIT">Sakit</option>
+                  <option value="KEGIATAN">Kegiatan</option>
+                  <option value="BOLOS">Bolos</option>
+                </select>
+                <input type="text" id="dash-search-student" onkeyup="renderDashboardStudentTable()" placeholder="Cari nama siswa..." class="col-span-2 lg:col-span-1 w-full px-3.5 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm">
+              </div>
+              <div id="dash-student-table-container" class="space-y-1.5 max-h-72 lg:max-h-[410px] overflow-y-auto no-scrollbar pr-0.5"></div>
+            </div>
           </div>
         </main>
 
@@ -280,29 +284,31 @@
             <p class="text-xs text-gray-500">Import Data Masal Dari File Dapodik (.xlsx/.xls/.csv)</p>
           </div>
 
-          <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 mb-3">
-            <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-2"><i class="fa-solid fa-file-excel text-emerald-600"></i> 1. Format File Dapodik / CSV</h3>
-            <p class="text-xs text-gray-600 leading-relaxed">Unggah langsung file unduhan Dapodik <b>Daftar Peserta Didik</b> (<code>.xlsx</code>, <code>.xls</code>, atau <code>.csv</code>) atau template CSV standar:</p>
-            <button onclick="downloadCSVTemplate()" class="w-full bg-blue-50 text-blue-700 border border-blue-200 font-bold py-2.5 lg:py-3 rounded-xl text-xs lg:text-sm shadow-sm flex items-center justify-center gap-2">
-              <i class="fa-solid fa-file-csv text-base"></i> Unduh Format CSV Siswa
-            </button>
-          </div>
-
-          <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 mb-3">
-            <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-2"><i class="fa-solid fa-upload text-emerald-600"></i> 2. Pilih &amp; Unggah File Dapodik / CSV</h3>
-            <div>
-              <label class="block text-xs font-bold text-gray-600 mb-1">Pilih File Dapodik (.xlsx/.xls/.csv)</label>
-              <input type="file" id="input-csv-file" accept=".xlsx,.xls,.csv,.txt" onchange="previewCSVFile()" class="w-full px-3 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
-            </div>
-            <div id="csv-preview-container" class="hidden space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-gray-800">Preview Data Terbaca:</span>
-                <span id="csv-preview-count" class="text-[11px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">0 Siswa</span>
-              </div>
-              <div id="csv-preview-table-box" class="max-h-48 overflow-y-auto no-scrollbar border border-gray-200 rounded-xl p-2 bg-slate-50 text-xs space-y-1"></div>
-              <button id="btn-process-upload-batch" onclick="processBatchUploadSiswa()" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md flex items-center justify-center gap-2">
-                <i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Siswa ke System
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3 items-start">
+            <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-2"><i class="fa-solid fa-file-excel text-emerald-600"></i> 1. Format File Dapodik / CSV</h3>
+              <p class="text-xs text-gray-600 leading-relaxed">Unggah langsung file unduhan Dapodik <b>Daftar Peserta Didik</b> (<code>.xlsx</code>, <code>.xls</code>, atau <code>.csv</code>) atau template CSV standar:</p>
+              <button onclick="downloadCSVTemplate()" class="w-full bg-blue-50 text-blue-700 border border-blue-200 font-bold py-2.5 lg:py-3 rounded-xl text-xs lg:text-sm shadow-sm flex items-center justify-center gap-2">
+                <i class="fa-solid fa-file-csv text-base"></i> Unduh Format CSV Siswa
               </button>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-2"><i class="fa-solid fa-upload text-emerald-600"></i> 2. Pilih &amp; Unggah File Dapodik / CSV</h3>
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Pilih File Dapodik (.xlsx/.xls/.csv)</label>
+                <input type="file" id="input-csv-file" accept=".xlsx,.xls,.csv,.txt" onchange="previewCSVFile()" class="w-full px-3 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
+              </div>
+              <div id="csv-preview-container" class="hidden space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-gray-800">Preview Data Terbaca:</span>
+                  <span id="csv-preview-count" class="text-[11px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">0 Siswa</span>
+                </div>
+                <div id="csv-preview-table-box" class="max-h-48 overflow-y-auto no-scrollbar border border-gray-200 rounded-xl p-2 bg-slate-50 text-xs space-y-1"></div>
+                <button id="btn-process-upload-batch" onclick="processBatchUploadSiswa()" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md flex items-center justify-center gap-2">
+                  <i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Siswa ke System
+                </button>
+              </div>
             </div>
           </div>
         </main>
@@ -332,11 +338,11 @@
             <label class="block text-xs font-bold text-gray-600 mb-1">Rincian Siswa Per Kelas:</label>
             <div id="class-summary-badges" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
           </div>
-          <div class="space-y-2 mb-3">
-            <input type="text" id="search-student-input" onkeyup="filterStudentsList()" placeholder="Cari nama, NISN..." class="w-full px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
-            <select id="filter-class-select" onchange="filterStudentsList()" class="w-full py-2.5 px-3.5 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-700"><option value="ALL">Semua Kelas</option></select>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 mb-3">
+            <input type="text" id="search-student-input" onkeyup="filterStudentsList()" placeholder="Cari nama, NISN..." class="lg:col-span-8 w-full px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
+            <select id="filter-class-select" onchange="filterStudentsList()" class="lg:col-span-4 w-full py-2.5 px-3.5 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-700"><option value="ALL">Semua Kelas</option></select>
           </div>
-          <div id="students-list-container" class="space-y-2 pb-4"></div>
+          <div id="students-list-container" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2.5 pb-4"></div>
         </main>
 
         <!-- MONITORING -->
@@ -413,7 +419,7 @@
               <span id="monitoring-action-header-title">Belum Absen &amp; Aksi Presensi</span>
               <span id="monitoring-count-badge" class="text-[11px] text-rose-600 font-bold bg-rose-50 px-2 py-0.5 rounded-md">0 Siswa</span>
             </h3>
-            <div id="monitoring-student-action-list" class="space-y-2.5 max-h-[420px] overflow-y-auto no-scrollbar pr-1"></div>
+            <div id="monitoring-student-action-list" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 max-h-[420px] overflow-y-auto no-scrollbar pr-1"></div>
           </div>
         </main>
 
@@ -423,9 +429,9 @@
             <h2 class="font-bold text-lg lg:text-xl text-gray-900">Pindah &amp; Naik Kelas</h2>
             <p class="text-xs text-gray-500">Kelola Tingkat / Rombel Siswa</p>
           </div>
-          <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 mb-4">
+          <div class="bg-white p-4 lg:p-5 rounded-2xl border border-gray-200 shadow-sm space-y-3 mb-4 lg:max-w-3xl">
             <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-2"><i class="fa-solid fa-arrow-up-right-dots"></i> Kenaikan Kelas Masal Otomatis</h3>
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label class="block text-xs font-bold text-gray-600 mb-1">Dari Kelas</label>
                 <select id="promote-from-class" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800"></select>
@@ -435,7 +441,7 @@
                 <input type="text" id="promote-to-class" placeholder="Contoh: XI A" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800">
               </div>
             </div>
-            <button onclick="executeMassPromotion()" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md"><i class="fa-solid fa-graduation-cap"></i> Proses Kenaikan Kelas</button>
+            <button onclick="executeMassPromotion()" class="w-full sm:w-auto sm:px-6 bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md"><i class="fa-solid fa-graduation-cap"></i> Proses Kenaikan Kelas</button>
           </div>
         </main>
 
@@ -446,35 +452,37 @@
             <p class="text-xs text-gray-500">Penyimpanan Cache &amp; Informasi Kontak</p>
           </div>
           
-          <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-col justify-between space-y-3 mb-3">
-            <div>
-              <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-1.5 mb-2 truncate">PENYIMPANAN &amp; CACHE LOKAL</h3>
-              <div class="space-y-1.5 text-xs">
-                <div class="flex justify-between">
-                  <span class="text-gray-500">Cache Aplikasi</span>
-                  <span id="about-cache-size" class="font-bold text-gray-900">...</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-gray-500">Penyimpanan Lokal</span>
-                  <span id="about-local-size" class="font-bold text-gray-900">...</span>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3 items-start">
+            <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-col justify-between space-y-3">
+              <div>
+                <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-1.5 mb-2 truncate">PENYIMPANAN &amp; CACHE LOKAL</h3>
+                <div class="space-y-1.5 text-xs">
+                  <div class="flex justify-between">
+                    <span class="text-gray-500">Cache Aplikasi</span>
+                    <span id="about-cache-size" class="font-bold text-gray-900">...</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-gray-500">Penyimpanan Lokal</span>
+                    <span id="about-local-size" class="font-bold text-gray-900">...</span>
+                  </div>
                 </div>
               </div>
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button onclick="forceCheckAppUpdate()" class="bg-blue-50 text-blue-600 border border-blue-200 font-bold py-2.5 rounded-xl text-xs"><i class="fa-solid fa-rotate"></i> Check Update</button>
+                <button onclick="clearAppCacheOnly()" class="bg-rose-50 text-rose-600 border border-rose-200 font-bold py-2.5 rounded-xl text-xs"><i class="fa-solid fa-trash-can"></i> Hapus Cache</button>
+              </div>
             </div>
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <button onclick="forceCheckAppUpdate()" class="bg-blue-50 text-blue-600 border border-blue-200 font-bold py-2.5 rounded-xl text-xs"><i class="fa-solid fa-rotate"></i> Check Update</button>
-              <button onclick="clearAppCacheOnly()" class="bg-rose-50 text-rose-600 border border-rose-200 font-bold py-2.5 rounded-xl text-xs"><i class="fa-solid fa-trash-can"></i> Hapus Cache</button>
-            </div>
-          </div>
 
-          <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 mb-3">
-            <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-1.5"><i class="fa-solid fa-code text-indigo-600 mr-1"></i> PENGEMBANG APLIKASI</h3>
-            <div class="text-xs lg:text-sm space-y-1.5">
-              <p class="text-gray-600">Pengembang Aplikasi: <b class="text-gray-900">Ajiardin, S.T., Gr.</b></p>
-              <p class="text-gray-600">Kontak Pengembang: <b class="text-gray-900">085298875399</b></p>
+            <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3">
+              <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-1.5"><i class="fa-solid fa-code text-indigo-600 mr-1"></i> PENGEMBANG APLIKASI</h3>
+              <div class="text-xs lg:text-sm space-y-1.5">
+                <p class="text-gray-600">Pengembang Aplikasi: <b class="text-gray-900">Ajiardin, S.T., Gr.</b></p>
+                <p class="text-gray-600">Kontak Pengembang: <b class="text-gray-900">085298875399</b></p>
+              </div>
+              <button onclick="window.open('https://wa.me/6285298875399?text=Halo%20Pengembang%20Aplikasi%20Absensi', '_blank')" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md flex items-center justify-center gap-2">
+                <i class="fa-brands fa-whatsapp text-base"></i> Hubungi Pengembang via WhatsApp
+              </button>
             </div>
-            <button onclick="window.open('https://wa.me/6285298875399?text=Halo%20Pengembang%20Aplikasi%20Absensi', '_blank')" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md flex items-center justify-center gap-2">
-              <i class="fa-brands fa-whatsapp text-base"></i> Hubungi Pengembang via WhatsApp
-            </button>
           </div>
         </main>
 
@@ -490,28 +498,30 @@
             </button>
           </div>
 
-          <div class="mb-3 space-y-1.5">
-            <label class="block text-xs font-bold text-gray-600">Filter Kelas &amp; Aksi Laporan:</label>
-            <div class="flex items-center gap-2">
-              <select id="tl-filter-class" onchange="renderTindakLanjutView()" class="flex-1 py-2.5 px-3 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800 shadow-sm">
-                <option value="ALL">Semua Kelas</option>
-              </select>
-              <button onclick="sendTLClassSummaryWA()" class="px-4 py-2.5 bg-emerald-600 text-white font-bold text-xs lg:text-sm rounded-xl shadow-sm hover:bg-emerald-700 active:scale-95 transition flex items-center gap-1.5 flex-shrink-0">
-                <i class="fa-brands fa-whatsapp text-sm"></i> WA Wali Kelas
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 mb-3 items-center">
+            <div class="lg:col-span-7 space-y-1">
+              <label class="block text-xs font-bold text-gray-600">Filter Kelas &amp; Aksi Laporan:</label>
+              <div class="flex items-center gap-2">
+                <select id="tl-filter-class" onchange="renderTindakLanjutView()" class="flex-1 py-2.5 px-3 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800 shadow-sm">
+                  <option value="ALL">Semua Kelas</option>
+                </select>
+                <button onclick="sendTLClassSummaryWA()" class="px-4 py-2.5 bg-emerald-600 text-white font-bold text-xs lg:text-sm rounded-xl shadow-sm hover:bg-emerald-700 active:scale-95 transition flex items-center gap-1.5 flex-shrink-0">
+                  <i class="fa-brands fa-whatsapp text-sm"></i> WA Wali Kelas
+                </button>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 flex bg-gray-200/80 p-1 rounded-xl text-xs lg:text-sm font-bold">
+              <button id="tl-tab-btn-pending" onclick="switchTLTab('pending')" class="flex-1 py-2 rounded-lg bg-white text-rose-700 shadow-sm transition">
+                Perlu Penanganan <span id="tl-count-pending" class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px]">0</span>
+              </button>
+              <button id="tl-tab-btn-done" onclick="switchTLTab('done')" class="flex-1 py-2 rounded-lg text-gray-600 transition">
+                Selesai Ditindak <span id="tl-count-done" class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">0</span>
               </button>
             </div>
           </div>
 
-          <div class="flex bg-gray-200/80 p-1 rounded-xl mb-3 text-xs lg:text-sm font-bold">
-            <button id="tl-tab-btn-pending" onclick="switchTLTab('pending')" class="flex-1 py-2 rounded-lg bg-white text-rose-700 shadow-sm transition">
-              Perlu Penanganan <span id="tl-count-pending" class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px]">0</span>
-            </button>
-            <button id="tl-tab-btn-done" onclick="switchTLTab('done')" class="flex-1 py-2 rounded-lg text-gray-600 transition">
-              Selesai Ditindak <span id="tl-count-done" class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">0</span>
-            </button>
-          </div>
-
-          <div id="tindak-lanjut-list-container" class="space-y-3 pb-6"></div>
+          <div id="tindak-lanjut-list-container" class="grid grid-cols-1 lg:grid-cols-2 gap-3 pb-6"></div>
         </main>
 
         <!-- EDIT DATA SISWA / MANAJEMEN SISWA -->
@@ -528,7 +538,7 @@
           <div class="space-y-2 mb-3">
             <input type="text" id="edit-std-search" onkeyup="renderEditStudentsList()" placeholder="Cari nama, NISN..." class="w-full px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
           </div>
-          <div id="edit-students-list-container" class="space-y-2 pb-6 max-h-[540px] overflow-y-auto no-scrollbar"></div>
+          <div id="edit-students-list-container" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2.5 pb-6 max-h-[540px] overflow-y-auto no-scrollbar"></div>
         </main>
 
         <!-- HARI LIBUR -->
@@ -537,18 +547,20 @@
             <h2 class="font-bold text-lg lg:text-xl text-gray-900">Atur Hari Libur</h2>
             <p class="text-xs text-gray-500">Tandai Hari Libur Nasional &amp; Sekolah</p>
           </div>
-          <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 mb-3">
-            <div>
-              <label class="block text-xs font-bold text-gray-600 mb-1">Tanggal Libur</label>
-              <input type="date" id="input-libur-tanggal" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 mb-3 lg:col-span-5">
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Tanggal Libur</label>
+                <input type="date" id="input-libur-tanggal" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Keterangan Hari Libur</label>
+                <input type="text" id="input-libur-ket" placeholder="Contoh: Libur Semester" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
+              </div>
+              <button onclick="saveHariLiburNew()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md"><i class="fa-solid fa-floppy-disk"></i> Simpan Hari Libur</button>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-600 mb-1">Keterangan Hari Libur</label>
-              <input type="text" id="input-libur-ket" placeholder="Contoh: Libur Semester" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
-            </div>
-            <button onclick="saveHariLiburNew()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md"><i class="fa-solid fa-floppy-disk"></i> Simpan Hari Libur</button>
+            <div id="hari-libur-list-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2 lg:col-span-7"></div>
           </div>
-          <div id="hari-libur-list-container" class="space-y-2"></div>
         </main>
 
         <!-- PENGATURAN SYSTEM -->
@@ -557,53 +569,60 @@
             <h2 class="font-bold text-lg lg:text-xl text-gray-900">Pengaturan System</h2>
             <p class="text-xs text-gray-500">Konfigurasi Jam Presensi &amp; Identitas Sekolah</p>
           </div>
-          <div class="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm mb-3 space-y-2">
-            <div class="flex items-center justify-between border-b border-gray-100 pb-2">
-              <div class="flex items-center space-x-1.5">
-                <i class="fa-solid fa-clock-rotate-left text-emerald-600 text-sm"></i>
-                <h3 class="font-bold text-xs lg:text-sm text-gray-800">Ringkasan Waktu Tersimpan</h3>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div class="lg:col-span-5 space-y-3">
+              <div class="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm space-y-2">
+                <div class="flex items-center justify-between border-b border-gray-100 pb-2">
+                  <div class="flex items-center space-x-1.5">
+                    <i class="fa-solid fa-clock-rotate-left text-emerald-600 text-sm"></i>
+                    <h3 class="font-bold text-xs lg:text-sm text-gray-800">Ringkasan Waktu Tersimpan</h3>
+                  </div>
+                  <button onclick="renderTimeSettingsSummary()" class="text-xs text-blue-600 font-bold bg-blue-50 px-2.5 py-1 rounded-md"><i class="fa-solid fa-arrows-rotate"></i> Segarkan</button>
+                </div>
+                <div id="saved-time-summary-box" class="space-y-1.5 max-h-[200px] overflow-y-auto no-scrollbar pr-0.5"></div>
               </div>
-              <button onclick="renderTimeSettingsSummary()" class="text-xs text-blue-600 font-bold bg-blue-50 px-2.5 py-1 rounded-md"><i class="fa-solid fa-arrows-rotate"></i> Segarkan</button>
-            </div>
-            <div id="saved-time-summary-box" class="space-y-1.5 max-h-[160px] overflow-y-auto no-scrollbar pr-0.5"></div>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 mb-3">
-            <div class="flex items-center justify-between border-b border-gray-100 pb-2">
-              <h3 class="font-bold text-xs lg:text-sm text-blue-900">Ubah Jam Presensi Per Hari</h3>
-              <div class="flex items-center space-x-1.5">
-                <button onclick="setAllDaysActiveState(true)" class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-lg hover:bg-emerald-100">
-                  <i class="fa-solid fa-check-double"></i> Nyalakan Semua
-                </button>
-                <button onclick="setAllDaysActiveState(false)" class="px-2.5 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg hover:bg-rose-100">
-                  <i class="fa-solid fa-xmark"></i> Matikan Semua
-                </button>
+
+              <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3">
+                <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-2">Identitas Sekolah</h3>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Sekolah</label>
+                  <input type="text" id="input-school-name" placeholder="Nama Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-700 mb-1">Tahun Ajaran</label>
+                  <input type="text" id="input-academic-year" placeholder="Contoh: 2026/2027" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Kepala Sekolah</label>
+                  <input type="text" id="input-principal-name" placeholder="Nama Kepala Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-gray-700 mb-1">NIP Kepala Sekolah</label>
+                  <input type="text" id="input-principal-nip" placeholder="NIP Kepala Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
+                </div>
+                <button onclick="saveSchoolSettings()" class="w-full bg-slate-800 text-white font-semibold py-3 rounded-xl text-xs lg:text-sm shadow-sm"><i class="fa-solid fa-floppy-disk"></i> Simpan Identitas</button>
               </div>
             </div>
-            <div id="days-config-container" class="space-y-3"></div>
-            <button onclick="saveDaysTimeSettings()" class="w-full bg-blue-600 text-white font-semibold py-3 rounded-xl text-xs lg:text-sm flex items-center justify-center space-x-1.5 shadow-sm">
-              <i class="fa-solid fa-floppy-disk"></i>
-              <span>Simpan Jam Presensi</span>
-            </button>
-          </div>
-          <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 mb-3">
-            <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-2">Identitas Sekolah</h3>
-            <div>
-              <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Sekolah</label>
-              <input type="text" id="input-school-name" placeholder="Nama Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
+
+            <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 lg:col-span-7">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-2">
+                <h3 class="font-bold text-xs lg:text-sm text-blue-900">Ubah Jam Presensi Per Hari</h3>
+                <div class="flex items-center space-x-1.5">
+                  <button onclick="setAllDaysActiveState(true)" class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-lg hover:bg-emerald-100">
+                    <i class="fa-solid fa-check-double"></i> Nyalakan Semua
+                  </button>
+                  <button onclick="setAllDaysActiveState(false)" class="px-2.5 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg hover:bg-rose-100">
+                    <i class="fa-solid fa-xmark"></i> Matikan Semua
+                  </button>
+                </div>
+              </div>
+              <div id="days-config-container" class="grid grid-cols-1 xl:grid-cols-2 gap-3"></div>
+              <button onclick="saveDaysTimeSettings()" class="w-full bg-blue-600 text-white font-semibold py-3 rounded-xl text-xs lg:text-sm flex items-center justify-center space-x-1.5 shadow-sm">
+                <i class="fa-solid fa-floppy-disk"></i>
+                <span>Simpan Jam Presensi</span>
+              </button>
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-gray-700 mb-1">Tahun Ajaran</label>
-              <input type="text" id="input-academic-year" placeholder="Contoh: 2026/2027" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Kepala Sekolah</label>
-              <input type="text" id="input-principal-name" placeholder="Nama Kepala Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-gray-700 mb-1">NIP Kepala Sekolah</label>
-              <input type="text" id="input-principal-nip" placeholder="NIP Kepala Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
-            </div>
-            <button onclick="saveSchoolSettings()" class="w-full bg-slate-800 text-white font-semibold py-3 rounded-xl text-xs lg:text-sm shadow-sm"><i class="fa-solid fa-floppy-disk"></i> Simpan Identitas</button>
           </div>
         </main>
       </div>
