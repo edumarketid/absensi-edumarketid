@@ -26,7 +26,7 @@ html, body {
 }
 
 /* =========================================================
-   RESPONSIF TABLET & LAPTOP (HP TETAP UTUH)
+   RESPONSIF TABLET & LAPTOP (TANPA MEMISAHKAN ELEMEN)
    ========================================================= */
 @media (min-width: 768px) {
   main[id^="view-"] {
@@ -68,6 +68,12 @@ html, body {
     display: none !important;
   }
 
+  /* Sidebar hanya menggeser bila elemennya memang ada di DOM */
+  body:has(#desktop-sidebar) {
+    padding-left: 256px;
+    box-sizing: border-box;
+  }
+
   #desktop-sidebar {
     position: fixed;
     top: 0;
@@ -79,10 +85,11 @@ html, body {
     flex-direction: column;
   }
 
-  body:has(#desktop-sidebar) > header,
-  body:has(#desktop-sidebar) > main[id^="view-"],
-  body:has(#desktop-sidebar) > #eduhadir-shell > div {
-    margin-left: 256px;
+  /* Cegah header/bar fixed ikut tergeser dobel */
+  body:has(#desktop-sidebar) header.fixed,
+  body:has(#desktop-sidebar) header.sticky {
+    left: 256px;
+    width: calc(100% - 256px);
   }
 
   #desktop-sidebar .nav-item.active,
@@ -115,6 +122,7 @@ html, body {
   html, body {
     overflow: visible !important;
     height: auto !important;
+    padding-left: 0 !important;
     background-color: #ffffff !important;
   }
 
@@ -125,9 +133,9 @@ html, body {
     display: none !important;
   }
 
-  body:has(#desktop-sidebar) > header,
-  body:has(#desktop-sidebar) > main[id^="view-"],
-  body:has(#desktop-sidebar) > #eduhadir-shell > div {
-    margin-left: 0 !important;
+  header.fixed,
+  header.sticky {
+    left: 0 !important;
+    width: 100% !important;
   }
 }
