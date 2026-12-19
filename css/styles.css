@@ -1,5 +1,4 @@
-html,
-body {
+html, body {
   min-height: 100%;
   margin: 0;
   padding: 0;
@@ -27,7 +26,7 @@ body {
 }
 
 /* =========================================================
-   EDUHADIR RESPONSIVE TABLET (>= 768px) - HP TETAP UTUH
+   RESPONSIF TABLET & LAPTOP (HP TETAP UTUH)
    ========================================================= */
 @media (min-width: 768px) {
   main[id^="view-"] {
@@ -37,7 +36,6 @@ body {
     margin-right: auto;
   }
 
-  /* Modal tambah & edit siswa jadi kartu tengah di tablet/laptop */
   #add-student-modal,
   #edit-student-modal {
     position: fixed;
@@ -56,7 +54,6 @@ body {
     overflow-y: auto;
   }
 
-  /* Grid ringkasan per kelas (L/P) lebih lega di tablet */
   #dashboard-class-summary .grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -64,32 +61,13 @@ body {
   }
 }
 
-/* =========================================================
-   EDUHADIR DESKTOP / LAPTOP (>= 1024px) - HP TETAP UTUH
-   ========================================================= */
 @media (min-width: 1024px) {
-  #dashboard-class-summary {
-    max-height: none !important;
-    overflow-y: visible !important;
-  }
-
-  #dashboard-class-summary .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-  }
-
-  #dash-student-table-container {
-    max-height: 28rem !important;
-  }
-
-  /* Sembunyikan bottom nav bawaan di layar laptop */
   #mobile-bottom-nav,
   nav.fixed.bottom-0,
   [id*="bottom-nav"] {
     display: none !important;
   }
 
-  /* Jika memakai sidebar kiri tetap (fixed), geser konten utama */
   #desktop-sidebar {
     position: fixed;
     top: 0;
@@ -114,18 +92,27 @@ body {
     box-shadow: inset 3px 0 0 #2563eb;
   }
 
-  #eduhadir-shell main[id^="view-"],
+  #dashboard-class-summary {
+    max-height: none !important;
+    overflow-y: visible !important;
+  }
+
+  #dashboard-class-summary .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  #dash-student-table-container {
+    max-height: 28rem !important;
+  }
+
   main[id^="view-"] {
     max-width: 1280px;
-    width: 100%;
-    margin-left: auto;
-    margin-right: auto;
   }
 }
 
 @media print {
-  html,
-  body {
+  html, body {
     overflow: visible !important;
     height: auto !important;
     background-color: #ffffff !important;
@@ -140,9 +127,7 @@ body {
 
   body:has(#desktop-sidebar) > header,
   body:has(#desktop-sidebar) > main[id^="view-"],
-  body:has(#desktop-sidebar) > #eduhadir-shell > div,
-  #eduhadir-shell {
+  body:has(#desktop-sidebar) > #eduhadir-shell > div {
     margin-left: 0 !important;
-    display: block !important;
   }
 }
