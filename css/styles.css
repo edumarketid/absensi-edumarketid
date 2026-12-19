@@ -62,38 +62,17 @@ html, body {
 }
 
 @media (min-width: 1024px) {
-  #mobile-bottom-nav,
-  nav.fixed.bottom-0,
-  [id*="bottom-nav"] {
+  body {
+    padding-left: 0 !important;
+  }
+
+  /* Sembunyikan sidebar jika belum diaktifkan secara resmi di index.html */
+  #desktop-sidebar:not(.is-ready) {
     display: none !important;
   }
 
-  /* Sidebar hanya menggeser bila elemennya memang ada di DOM */
-  body:has(#desktop-sidebar) {
-    padding-left: 256px;
-    box-sizing: border-box;
-  }
-
-  #desktop-sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 256px;
-    height: 100vh;
-    z-index: 30;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* Cegah header/bar fixed ikut tergeser dobel */
-  body:has(#desktop-sidebar) header.fixed,
-  body:has(#desktop-sidebar) header.sticky {
-    left: 256px;
-    width: calc(100% - 256px);
-  }
-
-  #desktop-sidebar .nav-item.active,
-  #desktop-sidebar .nav-item[aria-current="page"] {
+  #desktop-sidebar.is-ready .nav-item.active,
+  #desktop-sidebar.is-ready .nav-item[aria-current="page"] {
     background-color: #eff6ff;
     color: #1d4ed8;
     box-shadow: inset 3px 0 0 #2563eb;
@@ -126,16 +105,7 @@ html, body {
     background-color: #ffffff !important;
   }
 
-  #desktop-sidebar,
-  #mobile-bottom-nav,
-  nav.fixed.bottom-0,
-  [id*="bottom-nav"] {
+  #desktop-sidebar {
     display: none !important;
-  }
-
-  header.fixed,
-  header.sticky {
-    left: 0 !important;
-    width: 100% !important;
   }
 }
