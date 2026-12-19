@@ -23,3 +23,55 @@ html, body {
   height: 100% !important;
   border-radius: 1rem;
 }
+
+/* =========================================================
+   EDUHADIR RESPONSIVE DESKTOP & TABLET LAYER
+   ========================================================= */
+@media (min-width: 768px) {
+  body.eduhadir-desktop-ready .app-shell,
+  body.eduhadir-desktop-ready #app-container,
+  body.eduhadir-desktop-ready main[id^="view-"] {
+    max-width: 1120px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* Modal tambah & edit siswa jadi kartu tengah di tablet/laptop */
+  #add-student-modal,
+  #edit-student-modal {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 1.5rem;
+  }
+
+  #add-student-modal > div,
+  #edit-student-modal > div {
+    width: 100%;
+    max-width: 540px;
+    border-radius: 1.5rem !important;
+    max-height: 90vh;
+  }
+
+  /* Grid ringkasan per kelas (L/P) lebih lega di tablet */
+  #dashboard-class-summary .grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  #dashboard-class-summary {
+    max-height: none !important;
+    overflow-y: visible !important;
+  }
+
+  #dashboard-class-summary .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  #dash-student-table-container {
+    max-height: 28rem !important;
+  }
+}
