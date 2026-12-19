@@ -75,3 +75,36 @@ html, body {
     max-height: 28rem !important;
   }
 }
+/* =========================================================
+   EDUHADIR SIDEBAR LAPTOP (>= 1024px) - HP TETAP UTUH
+   ========================================================= */
+@media (min-width: 1024px) {
+  #mobile-bottom-nav {
+    display: none !important;
+  }
+
+  #desktop-sidebar .nav-item.active,
+  #desktop-sidebar .nav-item[aria-current="page"] {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    box-shadow: inset 3px 0 0 #2563eb;
+  }
+
+  #eduhadir-shell main[id^="view-"] {
+    max-width: 1280px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+@media print {
+  #desktop-sidebar,
+  #mobile-bottom-nav {
+    display: none !important;
+  }
+
+  #eduhadir-shell {
+    display: block !important;
+  }
+}
