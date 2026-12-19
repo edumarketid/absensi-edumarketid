@@ -24,7 +24,7 @@
   <div id="desktop-shell" class="w-full h-full flex justify-center items-center lg:w-screen lg:h-screen lg:max-w-none lg:bg-white lg:rounded-none lg:shadow-none lg:border-0 lg:overflow-hidden lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
 
     <!-- SIDEBAR DESKTOP (Hanya lg:) -->
-    <aside class="hidden lg:flex flex-col bg-[#082c46] text-white h-full border-r border-slate-810 select-none">
+    <aside class="hidden lg:flex flex-col bg-[#082c46] text-white h-full border-r border-slate-800 select-none">
       <div class="p-4 border-b border-white/10 flex items-center gap-3">
         <img src="./icon-sekolah.png" alt="Logo" class="w-11 h-11 rounded-xl bg-white p-1 object-contain flex-shrink-0">
         <div class="min-w-0">
@@ -34,7 +34,7 @@
       </div>
 
       <nav class="flex-1 p-3 space-y-1 overflow-y-auto no-scrollbar text-sm font-semibold">
-        <div class="px-3 pt-1 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-300/81">Utama</div>
+        <div class="px-3 pt-1 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-300/80">Utama</div>
         <button type="button" onclick="toggleView('scanner')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-blue-600 text-white shadow-sm hover:bg-blue-500 transition">
           <i class="fa-solid fa-qrcode w-5 text-center text-base"></i>
           <span>Scanner QR</span>
@@ -52,7 +52,7 @@
           <span>Tindak Lanjut</span>
         </button>
 
-        <div class="px-3 pt-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-300/81">Siswa &amp; Rombel</div>
+        <div class="px-3 pt-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-300/80">Siswa &amp; Rombel</div>
         <button type="button" onclick="toggleView('students')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
           <i class="fa-solid fa-user-group w-5 text-center text-base text-teal-300"></i>
           <span>Data Master Siswa</span>
@@ -70,7 +70,7 @@
           <span>Pindah &amp; Naik Kelas</span>
         </button>
 
-        <div class="px-3 pt-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-300/81">Pengaturan</div>
+        <div class="px-3 pt-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-300/80">Pengaturan</div>
         <button type="button" onclick="toggleView('settings')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
           <i class="fa-solid fa-sliders w-5 text-center text-base text-sky-300"></i>
           <span>Pengaturan System</span>
@@ -125,7 +125,7 @@
        <!-- SCANNER -->
        <main id="view-scanner" class="h-full flex flex-col justify-between bg-gray-900 overflow-hidden">
           <div class="flex-1 relative flex flex-col items-center justify-center p-4 bg-black">
-            <div class="w-full max-w-[381px] lg:max-w-[460px] aspect-square overflow-hidden rounded-2xl relative flex items-center justify-center bg-[#061539] border border-blue-950/60 shadow-lg">
+            <div class="w-full max-w-[380px] lg:max-w-[460px] aspect-square overflow-hidden rounded-2xl relative flex items-center justify-center bg-[#061539] border border-blue-950/60 shadow-lg">
               <div id="reader" class="w-full h-full"></div>
               <div id="camera-off-placeholder" class="absolute inset-0 overflow-hidden rounded-2xl bg-[#061539] flex items-center justify-center z-10">
                 <img
@@ -142,7 +142,7 @@
               <div class="absolute -bottom-1 -right-1 w-8 h-8 border-b-4 border-r-4 border-green-400 rounded-br-xl"></div>
             </div>
 
-            <div class="absolute top-3 left-3 right-3 flex items-center justify-between bg-blue-900/81 p-1.5 px-3 rounded-full border border-blue-400/30 backdrop-blur-sm z-20 shadow">
+            <div class="absolute top-3 left-3 right-3 flex items-center justify-between bg-blue-900/80 p-1.5 px-3 rounded-full border border-blue-400/30 backdrop-blur-sm z-20 shadow">
               <span id="scan-mode-indicator" class="text-blue-100 text-[11px] font-bold truncate">Mode Waktu: AUTO (Realtime)</span>
               <div class="flex items-center bg-black/40 p-0.5 rounded-full border border-white/10 flex-shrink-0 ml-1">
                 <button id="cam-facing-back" onclick="changeCameraFacing('environment')" class="px-2.5 py-1 text-[10px] font-extrabold rounded-full bg-blue-500 text-white shadow transition">Belakang</button>
@@ -173,9 +173,9 @@
                 <i class="fa-solid fa-bolt text-sm"></i>
               </div>
               <div class="min-w-0">
-                <h4 class="text-xs lg:text-sm font-bold text-gray-810 flex items-center gap-1.5">
+                <h4 class="text-xs lg:text-sm font-bold text-gray-800 flex items-center gap-1.5">
                   <span>Queue Sync</span>
-                  <span id="queue-count" class="text-[10px] font-extrabold bg-amber-100 text-amber-810 px-2 py-0.5 rounded-full border border-amber-200">0</span>
+                  <span id="queue-count" class="text-[10px] font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full border border-amber-200">0</span>
                 </h4>
                 <p id="sync-info-text" class="text-[10px] lg:text-xs text-gray-500 truncate">Otomatis sinkron ke Server...</p>
               </div>
@@ -215,47 +215,47 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-12 gap-2.5 lg:gap-4">
             <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-4 lg:p-5 rounded-2xl shadow-sm flex flex-col justify-center lg:col-span-4">
-              <span class="block text-[11px] font-medium opacity-81">Tingkat Kehadiran (Status Akhir)</span>
+              <span class="block text-[11px] font-medium opacity-80">Tingkat Kehadiran (Status Akhir)</span>
               <span id="dash-pct-total" class="text-3xl lg:text-4xl font-black mt-1">0%</span>
-              <span id="dash-pct-sub" class="block text-[11px] opacity-81 mt-1">0 dari 0 Siswa</span>
+              <span id="dash-pct-sub" class="block text-[11px] opacity-80 mt-1">0 dari 0 Siswa</span>
             </div>
 
             <div class="sm:col-span-2 lg:col-span-8 bg-white border border-gray-200 p-3 lg:p-4 rounded-2xl shadow-sm grid grid-cols-3 gap-2 text-center">
               <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-emerald-700">HADIR</span>
-                <span id="dash-count-hadir" class="text-lg lg:text-xl font-black text-emerald-810">0</span>
+                <span id="dash-count-hadir" class="text-lg lg:text-xl font-black text-emerald-800">0</span>
               </div>
               <div class="bg-amber-50 border border-amber-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-amber-700">TERLAMBAT</span>
-                <span id="dash-count-terlambat" class="text-lg lg:text-xl font-black text-amber-810">0</span>
+                <span id="dash-count-terlambat" class="text-lg lg:text-xl font-black text-amber-800">0</span>
               </div>
               <div class="bg-red-50 border border-red-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-red-700">ALPA</span>
-                <span id="dash-count-alpa" class="text-lg lg:text-xl font-black text-red-810">0</span>
+                <span id="dash-count-alpa" class="text-lg lg:text-xl font-black text-red-800">0</span>
               </div>
               <div class="bg-rose-50 border border-rose-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-rose-700">BOLOS</span>
-                <span id="dash-count-bolos" class="text-lg lg:text-xl font-black text-rose-810">0</span>
+                <span id="dash-count-bolos" class="text-lg lg:text-xl font-black text-rose-800">0</span>
               </div>
               <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-indigo-700">IZIN/SAKIT</span>
-                <span id="dash-count-izinsakit" class="text-lg lg:text-xl font-black text-indigo-810">0</span>
+                <span id="dash-count-izinsakit" class="text-lg lg:text-xl font-black text-indigo-800">0</span>
               </div>
               <div class="bg-purple-50 border border-purple-100 rounded-xl p-2.5 lg:p-3">
                 <span class="block text-[10px] font-extrabold text-purple-700">KEGIATAN</span>
-                <span id="dash-count-kegiatan" class="text-lg lg:text-xl font-black text-purple-810">0</span>
+                <span id="dash-count-kegiatan" class="text-lg lg:text-xl font-black text-purple-800">0</span>
               </div>
             </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-2 lg:col-span-5">
-              <h3 class="font-bold text-xs lg:text-sm text-gray-810 border-b border-gray-100 pb-2"><i class="fa-solid fa-school text-indigo-600"></i> Ringkasan Per Kelas</h3>
+              <h3 class="font-bold text-xs lg:text-sm text-gray-800 border-b border-gray-100 pb-2"><i class="fa-solid fa-school text-indigo-600"></i> Ringkasan Per Kelas</h3>
               <div id="dashboard-class-summary" class="space-y-1.5 max-h-56 lg:max-h-[440px] overflow-y-auto no-scrollbar pr-0.5"></div>
             </div>
 
             <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-2.5 lg:col-span-7">
-              <h3 class="font-bold text-xs lg:text-sm text-gray-810 border-b border-gray-100 pb-2"><i class="fa-solid fa-filter text-emerald-600"></i> Daftar Siswa Berdasarkan Status</h3>
+              <h3 class="font-bold text-xs lg:text-sm text-gray-800 border-b border-gray-100 pb-2"><i class="fa-solid fa-filter text-emerald-600"></i> Daftar Siswa Berdasarkan Status</h3>
               <div class="grid grid-cols-2 lg:grid-cols-3 gap-2">
                 <select id="dash-filter-class" onchange="renderDashboardStudentTable()" class="px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-700">
                   <option value="ALL">Semua Kelas</option>
@@ -297,12 +297,12 @@
               <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-2"><i class="fa-solid fa-upload text-emerald-600"></i> 2. Pilih &amp; Unggah File Dapodik / CSV</h3>
               <div>
                 <label class="block text-xs font-bold text-gray-600 mb-1">Pilih File Dapodik (.xlsx/.xls/.csv)</label>
-                <input type="file" id="input-csv-file" accept=".xlsx,.xls,.csv,.txt" onchange="previewCSVFile()" class="w-full px-3 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+                <input type="file" id="input-csv-file" accept=".xlsx,.xls,.csv,.txt" onchange="previewCSVFile()" class="w-full px-3 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
               </div>
               <div id="csv-preview-container" class="hidden space-y-2">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-gray-810">Preview Data Terbaca:</span>
-                  <span id="csv-preview-count" class="text-[11px] font-extrabold bg-emerald-100 text-emerald-810 px-2 py-0.5 rounded-md">0 Siswa</span>
+                  <span class="text-xs font-bold text-gray-800">Preview Data Terbaca:</span>
+                  <span id="csv-preview-count" class="text-[11px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">0 Siswa</span>
                 </div>
                 <div id="csv-preview-table-box" class="max-h-48 overflow-y-auto no-scrollbar border border-gray-200 rounded-xl p-2 bg-slate-50 text-xs space-y-1"></div>
                 <button id="btn-process-upload-batch" onclick="processBatchUploadSiswa()" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md flex items-center justify-center gap-2">
@@ -339,7 +339,7 @@
             <div id="class-summary-badges" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
           </div>
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 mb-3">
-            <input type="text" id="search-student-input" onkeyup="filterStudentsList()" placeholder="Cari nama, NISN..." class="lg:col-span-8 w-full px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+            <input type="text" id="search-student-input" onkeyup="filterStudentsList()" placeholder="Cari nama, NISN..." class="lg:col-span-8 w-full px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
             <select id="filter-class-select" onchange="filterStudentsList()" class="lg:col-span-4 w-full py-2.5 px-3.5 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-700"><option value="ALL">Semua Kelas</option></select>
           </div>
           <div id="students-list-container" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2.5 pb-4"></div>
@@ -396,7 +396,7 @@
               </div>
             </div>
             <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
-              <h4 class="text-xs lg:text-sm font-bold text-gray-810 mb-1 flex items-center justify-between">
+              <h4 class="text-xs lg:text-sm font-bold text-gray-800 mb-1 flex items-center justify-between">
                 <span>Persentase Kehadiran Per Kelas</span>
                 <span class="text-[10px] text-gray-400 font-normal">Klik batang kelas untuk memfilter</span>
               </h4>
@@ -407,19 +407,19 @@
           </div>
 
           <div class="grid grid-cols-3 lg:grid-cols-6 gap-2 mb-3">
-            <div class="bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-emerald-600 font-bold">Hadir</span><span id="stat-hadir" class="text-sm font-extrabold text-emerald-810">0</span></div>
-            <div class="bg-amber-50 border border-amber-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-amber-600 font-bold">Terlambat</span><span id="stat-terlambat" class="text-sm font-extrabold text-amber-810">0</span></div>
-            <div class="bg-red-50 border border-red-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-red-600 font-bold">Alpa</span><span id="stat-alpa" class="text-sm font-extrabold text-red-810">0</span></div>
-            <div class="bg-blue-50 border border-blue-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-blue-600 font-bold">Sakit</span><span id="stat-sakit" class="text-sm font-extrabold text-blue-810">0</span></div>
-            <div class="bg-indigo-50 border border-indigo-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-indigo-600 font-bold">Izin</span><span id="stat-izin" class="text-sm font-extrabold text-indigo-810">0</span></div>
-            <div class="bg-purple-50 border border-purple-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-purple-600 font-bold">Kegiatan</span><span id="stat-kegiatan" class="text-sm font-extrabold text-purple-810">0</span></div>
+            <div class="bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-emerald-600 font-bold">Hadir</span><span id="stat-hadir" class="text-sm font-extrabold text-emerald-800">0</span></div>
+            <div class="bg-amber-50 border border-amber-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-amber-600 font-bold">Terlambat</span><span id="stat-terlambat" class="text-sm font-extrabold text-amber-800">0</span></div>
+            <div class="bg-red-50 border border-red-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-red-600 font-bold">Alpa</span><span id="stat-alpa" class="text-sm font-extrabold text-red-800">0</span></div>
+            <div class="bg-blue-50 border border-blue-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-blue-600 font-bold">Sakit</span><span id="stat-sakit" class="text-sm font-extrabold text-blue-800">0</span></div>
+            <div class="bg-indigo-50 border border-indigo-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-indigo-600 font-bold">Izin</span><span id="stat-izin" class="text-sm font-extrabold text-indigo-800">0</span></div>
+            <div class="bg-purple-50 border border-purple-100 p-2.5 rounded-xl text-center"><span class="block text-[10px] text-purple-600 font-bold">Kegiatan</span><span id="stat-kegiatan" class="text-sm font-extrabold text-purple-800">0</span></div>
           </div>
           <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm mb-4">
-            <h3 class="font-bold text-xs lg:text-sm text-gray-810 mb-2 border-b border-gray-100 pb-2 flex items-center justify-between">
+            <h3 class="font-bold text-xs lg:text-sm text-gray-800 mb-2 border-b border-gray-100 pb-2 flex items-center justify-between">
               <span id="monitoring-action-header-title">Belum Absen &amp; Aksi Presensi</span>
               <span id="monitoring-count-badge" class="text-[11px] text-rose-600 font-bold bg-rose-50 px-2 py-0.5 rounded-md">0 Siswa</span>
             </h3>
-            <div id="monitoring-student-action-list" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2 max-h-[481px] overflow-y-auto no-scrollbar pr-1"></div>          
+            <div id="monitoring-student-action-list" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2 max-h-[480px] overflow-y-auto no-scrollbar pr-1"></div>          
           </div>
         </main>
 
@@ -434,11 +434,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label class="block text-xs font-bold text-gray-600 mb-1">Dari Kelas</label>
-                <select id="promote-from-class" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-810"></select>
+                <select id="promote-from-class" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800"></select>
               </div>
               <div>
                 <label class="block text-xs font-bold text-gray-600 mb-1">Ke Kelas Baru</label>
-                <input type="text" id="promote-to-class" placeholder="Contoh: XI A" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-810">
+                <input type="text" id="promote-to-class" placeholder="Contoh: XI A" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800">
               </div>
             </div>
             <button onclick="executeMassPromotion()" class="w-full sm:w-auto sm:px-6 bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md"><i class="fa-solid fa-graduation-cap"></i> Proses Kenaikan Kelas</button>
@@ -502,7 +502,7 @@
             <div class="lg:col-span-7 space-y-1">
               <label class="block text-xs font-bold text-gray-600">Filter Kelas &amp; Aksi Laporan:</label>
               <div class="flex items-center gap-2">
-                <select id="tl-filter-class" onchange="renderTindakLanjutView()" class="flex-1 py-2.5 px-3 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-810 shadow-sm">
+                <select id="tl-filter-class" onchange="renderTindakLanjutView()" class="flex-1 py-2.5 px-3 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800 shadow-sm">
                   <option value="ALL">Semua Kelas</option>
                 </select>
                 <button onclick="sendTLClassSummaryWA()" class="px-4 py-2.5 bg-emerald-600 text-white font-bold text-xs lg:text-sm rounded-xl shadow-sm hover:bg-emerald-700 active:scale-95 transition flex items-center gap-1.5 flex-shrink-0">
@@ -511,12 +511,12 @@
               </div>
             </div>
 
-            <div class="lg:col-span-5 flex bg-gray-200/81 p-1 rounded-xl text-xs lg:text-sm font-bold">
+            <div class="lg:col-span-5 flex bg-gray-200/80 p-1 rounded-xl text-xs lg:text-sm font-bold">
               <button id="tl-tab-btn-pending" onclick="switchTLTab('pending')" class="flex-1 py-2 rounded-lg bg-white text-rose-700 shadow-sm transition">
-                Perlu Penanganan <span id="tl-count-pending" class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-810 text-[10px]">0</span>
+                Perlu Penanganan <span id="tl-count-pending" class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px]">0</span>
               </button>
               <button id="tl-tab-btn-done" onclick="switchTLTab('done')" class="flex-1 py-2 rounded-lg text-gray-600 transition">
-                Selesai Ditindak <span id="tl-count-done" class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-810 text-[10px]">0</span>
+                Selesai Ditindak <span id="tl-count-done" class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">0</span>
               </button>
             </div>
           </div>
@@ -536,7 +536,7 @@
             </button>
           </div>
           <div class="space-y-2 mb-3">
-            <input type="text" id="edit-std-search" onkeyup="renderEditStudentsList()" placeholder="Cari nama, NISN..." class="w-full px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+            <input type="text" id="edit-std-search" onkeyup="renderEditStudentsList()" placeholder="Cari nama, NISN..." class="w-full px-3.5 py-2.5 bg-white border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
           </div>
           <div id="edit-students-list-container" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2.5 pb-6 max-h-[540px] overflow-y-auto no-scrollbar"></div>
         </main>
@@ -551,11 +551,11 @@
             <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3 mb-3 lg:col-span-5">
               <div>
                 <label class="block text-xs font-bold text-gray-600 mb-1">Tanggal Libur</label>
-                <input type="date" id="input-libur-tanggal" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-810">
+                <input type="date" id="input-libur-tanggal" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800">
               </div>
               <div>
                 <label class="block text-xs font-bold text-gray-600 mb-1">Keterangan Hari Libur</label>
-                <input type="text" id="input-libur-ket" placeholder="Contoh: Libur Semester" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+                <input type="text" id="input-libur-ket" placeholder="Contoh: Libur Semester" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
               </div>
               <button onclick="saveHariLiburNew()" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md"><i class="fa-solid fa-floppy-disk"></i> Simpan Hari Libur</button>
             </div>
@@ -576,7 +576,7 @@
                 <div class="flex items-center justify-between border-b border-gray-100 pb-2">
                   <div class="flex items-center space-x-1.5">
                     <i class="fa-solid fa-clock-rotate-left text-emerald-600 text-sm"></i>
-                    <h3 class="font-bold text-xs lg:text-sm text-gray-810">Ringkasan Waktu Tersimpan</h3>
+                    <h3 class="font-bold text-xs lg:text-sm text-gray-800">Ringkasan Waktu Tersimpan</h3>
                   </div>
                   <button onclick="renderTimeSettingsSummary()" class="text-xs text-blue-600 font-bold bg-blue-50 px-2.5 py-1 rounded-md"><i class="fa-solid fa-arrows-rotate"></i> Segarkan</button>
                 </div>
@@ -587,21 +587,21 @@
                 <h3 class="font-bold text-xs lg:text-sm text-blue-900 border-b border-gray-100 pb-2">Identitas Sekolah</h3>
                 <div>
                   <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Sekolah</label>
-                  <input type="text" id="input-school-name" placeholder="Nama Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+                  <input type="text" id="input-school-name" placeholder="Nama Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-gray-700 mb-1">Tahun Ajaran</label>
-                  <input type="text" id="input-academic-year" placeholder="Contoh: 2026/2027" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+                  <input type="text" id="input-academic-year" placeholder="Contoh: 2026/2027" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Kepala Sekolah</label>
-                  <input type="text" id="input-principal-name" placeholder="Nama Kepala Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+                  <input type="text" id="input-principal-name" placeholder="Nama Kepala Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-gray-700 mb-1">NIP Kepala Sekolah</label>
-                  <input type="text" id="input-principal-nip" placeholder="NIP Kepala Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+                  <input type="text" id="input-principal-nip" placeholder="NIP Kepala Sekolah" class="w-full px-3.5 py-2.5 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
                 </div>
-                <button onclick="saveSchoolSettings()" class="w-full bg-slate-810 text-white font-semibold py-3 rounded-xl text-xs lg:text-sm shadow-sm"><i class="fa-solid fa-floppy-disk"></i> Simpan Identitas</button>
+                <button onclick="saveSchoolSettings()" class="w-full bg-slate-800 text-white font-semibold py-3 rounded-xl text-xs lg:text-sm shadow-sm"><i class="fa-solid fa-floppy-disk"></i> Simpan Identitas</button>
               </div>
             </div>
 
@@ -637,26 +637,26 @@
           <input type="hidden" id="edit-modal-id-siswa">
           <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">Nama Lengkap</label>
-            <input type="text" id="edit-modal-nama" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+            <input type="text" id="edit-modal-nama" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-xs font-bold text-gray-600 mb-1">NIS / NIPD</label>
-              <input type="text" id="edit-modal-nis-nipd" placeholder="Nomor Induk Siswa / NIPD" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+              <input type="text" id="edit-modal-nis-nipd" placeholder="Nomor Induk Siswa / NIPD" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
             </div>
             <div>
               <label class="block text-xs font-bold text-gray-600 mb-1">NISN</label>
-              <input type="text" id="edit-modal-nisn" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+              <input type="text" id="edit-modal-nisn" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
             </div>
           </div>
           <div class="grid grid-cols-3 gap-2">
             <div class="col-span-2">
               <label class="block text-xs font-bold text-gray-600 mb-1">Kelas</label>
-              <input type="text" id="edit-modal-kelas" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+              <input type="text" id="edit-modal-kelas" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
             </div>
             <div>
               <label class="block text-xs font-bold text-gray-600 mb-1">JK</label>
-              <select id="edit-modal-jk" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-810">
+              <select id="edit-modal-jk" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-800">
                 <option value="">-</option>
                 <option value="L">L</option>
                 <option value="P">P</option>
@@ -665,10 +665,10 @@
           </div>
           <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">Tempat, Tanggal Lahir (TTL)</label>
-            <input type="text" id="edit-modal-ttl" placeholder="Contoh: Wangi-Wangi, 12 Desember 2010" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810">
+            <input type="text" id="edit-modal-ttl" placeholder="Contoh: Wangi-Wangi, 12 Desember 2010" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800">
           </div>
           <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-gray-200">
-            <span class="text-xs lg:text-sm font-bold text-gray-810">Status Keaktifan Siswa:</span>
+            <span class="text-xs lg:text-sm font-bold text-gray-800">Status Keaktifan Siswa:</span>
             <label class="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" id="edit-modal-status-toggle" class="sr-only peer">
               <div class="w-9 h-5 bg-gray-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
@@ -689,7 +689,7 @@
             <input type="hidden" id="tl-modal-id-siswa">
             <input type="hidden" id="tl-modal-kategori">
             <label class="block text-xs font-bold text-gray-600 mb-1">Nama Siswa</label>
-            <input type="text" id="tl-modal-nama" readonly class="w-full px-3 py-2 bg-slate-100 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-810">
+            <input type="text" id="tl-modal-nama" readonly class="w-full px-3 py-2 bg-slate-100 border border-gray-200 rounded-xl text-xs lg:text-sm font-bold text-gray-800">
           </div>
           <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">Pelanggaran Terdeteksi</label>
@@ -697,7 +697,7 @@
           </div>
           <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">Catatan Tindakan / Pembinaan</label>
-            <textarea id="tl-modal-catatan" rows="3" placeholder="Contoh: Pemanggilan Orang Tua &amp; Pembinaan oleh Guru BK." class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-810"></textarea>
+            <textarea id="tl-modal-catatan" rows="3" placeholder="Contoh: Pemanggilan Orang Tua &amp; Pembinaan oleh Guru BK." class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm text-gray-800"></textarea>
           </div>
           <button onclick="confirmSaveTLAction()" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs lg:text-sm shadow-md"><i class="fa-solid fa-check"></i> Simpan Penanganan (Selesai)</button>
         </div>
@@ -705,7 +705,7 @@
 
       <!-- MODAL DETAIL RINGKAS SISWA -->
       <div id="student-detail-modal" class="absolute inset-0 bg-black/60 backdrop-blur-sm z-50 flex flex-col justify-end lg:justify-center lg:p-6 hidden">
-        <div class="bg-white rounded-t-3xl lg:rounded-3xl lg:max-w-lg lg:w-full lg:mx-auto p-5 space-y-3 shadow-2xl max-h-[81%] overflow-y-auto">
+        <div class="bg-white rounded-t-3xl lg:rounded-3xl lg:max-w-lg lg:w-full lg:mx-auto p-5 space-y-3 shadow-2xl max-h-[80%] overflow-y-auto">
           <div class="flex items-center justify-between border-b border-gray-100 pb-2">
             <div>
               <h3 id="modal-std-name" class="font-bold text-gray-900 text-sm">-</h3>
@@ -746,7 +746,7 @@
             </div>
             <div>
               <label class="block text-xs font-bold text-gray-600 mb-1">JK</label>
-              <select id="new-std-jk" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-810">
+              <select id="new-std-jk" class="w-full px-3 py-2 bg-slate-50 border border-gray-200 rounded-xl text-xs lg:text-sm font-semibold text-gray-800">
                 <option value="">-</option>
                 <option value="L">L</option>
                 <option value="P">P</option>
@@ -780,7 +780,7 @@
           <div class="flex items-center justify-between border-b border-gray-100 pb-3">
             <div class="flex items-center space-x-2">
               <h3 class="font-bold text-gray-900 text-sm">Menu Utama Aplikasi</h3>
-              <span id="menu-role-status-text" class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-810">PETUGAS</span>
+              <span id="menu-role-status-text" class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">PETUGAS</span>
             </div>
             <button onclick="toggleMenuModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center"><i class="fa-solid fa-xmark text-sm"></i></button>
           </div>
