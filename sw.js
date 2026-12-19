@@ -1,4 +1,4 @@
-const CACHE_NAME = "eduhadir-app-cache-v2.80";
+const CACHE_NAME = "eduhadir-app-cache-v2.81";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
