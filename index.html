@@ -33,30 +33,59 @@
         </div>
       </div>
 
-      <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto no-scrollbar text-sm font-semibold">
-        <button type="button" onclick="toggleView('scanner')" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl bg-blue-600 text-white shadow-sm hover:bg-blue-500 transition">
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto no-scrollbar text-sm font-semibold">
+        <div class="px-3 pt-1 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-300/80">Utama</div>
+        <button type="button" onclick="toggleView('scanner')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-blue-600 text-white shadow-sm hover:bg-blue-500 transition">
           <i class="fa-solid fa-qrcode w-5 text-center text-base"></i>
           <span>Scanner QR</span>
         </button>
-        <button type="button" onclick="toggleView('dashboard')" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-slate-200 hover:bg-white/10 transition">
+        <button type="button" onclick="toggleView('dashboard')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
           <i class="fa-solid fa-chart-pie w-5 text-center text-base text-rose-400"></i>
           <span>Dashboard Utama</span>
         </button>
-        <button type="button" onclick="toggleView('monitoring')" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-slate-200 hover:bg-white/10 transition">
+        <button type="button" onclick="toggleView('monitoring')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
           <i class="fa-solid fa-chart-line w-5 text-center text-base text-indigo-300"></i>
           <span>Monitoring Absensi</span>
         </button>
-        <button type="button" onclick="toggleView('students')" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-slate-200 hover:bg-white/10 transition">
-          <i class="fa-solid fa-user-group w-5 text-center text-base text-teal-300"></i>
-          <span>Data Master Siswa</span>
-        </button>
-        <button type="button" onclick="toggleView('tindak-lanjut')" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-slate-200 hover:bg-white/10 transition">
+        <button type="button" onclick="toggleView('tindak-lanjut')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
           <i class="fa-solid fa-clipboard-check w-5 text-center text-base text-amber-300"></i>
           <span>Tindak Lanjut</span>
         </button>
-        <button type="button" onclick="toggleMenuModal()" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-slate-200 hover:bg-white/10 transition">
-          <i class="fa-solid fa-bars w-5 text-center text-base text-sky-300"></i>
-          <span>Semua Menu Admin</span>
+
+        <div class="px-3 pt-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-300/80">Siswa &amp; Rombel</div>
+        <button type="button" onclick="toggleView('students')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
+          <i class="fa-solid fa-user-group w-5 text-center text-base text-teal-300"></i>
+          <span>Data Master Siswa</span>
+        </button>
+        <button type="button" onclick="toggleView('edit-students')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
+          <i class="fa-solid fa-user-pen w-5 text-center text-base text-emerald-300"></i>
+          <span>Kelola Data Siswa</span>
+        </button>
+        <button type="button" onclick="toggleView('upload-batch')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
+          <i class="fa-solid fa-file-excel w-5 text-center text-base text-lime-300"></i>
+          <span>Unggah Kolektif</span>
+        </button>
+        <button type="button" onclick="toggleView('promotion')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
+          <i class="fa-solid fa-arrow-up-right-dots w-5 text-center text-base text-cyan-300"></i>
+          <span>Pindah &amp; Naik Kelas</span>
+        </button>
+
+        <div class="px-3 pt-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-300/80">Pengaturan</div>
+        <button type="button" onclick="toggleView('settings')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
+          <i class="fa-solid fa-sliders w-5 text-center text-base text-sky-300"></i>
+          <span>Pengaturan System</span>
+        </button>
+        <button type="button" onclick="toggleView('hari-libur')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
+          <i class="fa-solid fa-calendar-xmark w-5 text-center text-base text-orange-300"></i>
+          <span>Atur Hari Libur</span>
+        </button>
+        <button type="button" onclick="toggleView('about')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
+          <i class="fa-solid fa-circle-info w-5 text-center text-base text-slate-300"></i>
+          <span>Tentang Aplikasi</span>
+        </button>
+        <button type="button" onclick="toggleMenuModal()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:bg-white/10 transition">
+          <i class="fa-solid fa-bars w-5 text-center text-base text-amber-200"></i>
+          <span>Menu Grid (Modal)</span>
         </button>
       </nav>
 
