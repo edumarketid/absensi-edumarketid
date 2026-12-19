@@ -1,8 +1,10 @@
-html, body {
-  height: 100%;
+html,
+body {
+  min-height: 100%;
   margin: 0;
   padding: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: #f1f5f9;
   color: #172033;
@@ -25,13 +27,12 @@ html, body {
 }
 
 /* =========================================================
-   EDUHADIR RESPONSIVE DESKTOP & TABLET LAYER
+   EDUHADIR RESPONSIVE TABLET (>= 768px) - HP TETAP UTUH
    ========================================================= */
 @media (min-width: 768px) {
-  body.eduhadir-desktop-ready .app-shell,
-  body.eduhadir-desktop-ready #app-container,
-  body.eduhadir-desktop-ready main[id^="view-"] {
+  main[id^="view-"] {
     max-width: 1120px;
+    width: 100%;
     margin-left: auto;
     margin-right: auto;
   }
@@ -39,6 +40,8 @@ html, body {
   /* Modal tambah & edit siswa jadi kartu tengah di tablet/laptop */
   #add-student-modal,
   #edit-student-modal {
+    position: fixed;
+    inset: 0;
     align-items: center !important;
     justify-content: center !important;
     padding: 1.5rem;
@@ -50,6 +53,7 @@ html, body {
     max-width: 540px;
     border-radius: 1.5rem !important;
     max-height: 90vh;
+    overflow-y: auto;
   }
 
   /* Grid ringkasan per kelas (L/P) lebih lega di tablet */
@@ -60,6 +64,9 @@ html, body {
   }
 }
 
+/* =========================================================
+   EDUHADIR DESKTOP / LAPTOP (>= 1024px) - HP TETAP UTUH
+   ========================================================= */
 @media (min-width: 1024px) {
   #dashboard-class-summary {
     max-height: none !important;
@@ -74,13 +81,30 @@ html, body {
   #dash-student-table-container {
     max-height: 28rem !important;
   }
-}
-/* =========================================================
-   EDUHADIR SIDEBAR LAPTOP (>= 1024px) - HP TETAP UTUH
-   ========================================================= */
-@media (min-width: 1024px) {
-  #mobile-bottom-nav {
+
+  /* Sembunyikan bottom nav bawaan di layar laptop */
+  #mobile-bottom-nav,
+  nav.fixed.bottom-0,
+  [id*="bottom-nav"] {
     display: none !important;
+  }
+
+  /* Jika memakai sidebar kiri tetap (fixed), geser konten utama */
+  #desktop-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 256px;
+    height: 100vh;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+  }
+
+  body:has(#desktop-sidebar) > header,
+  body:has(#desktop-sidebar) > main[id^="view-"],
+  body:has(#desktop-sidebar) > #eduhadir-shell > div {
+    margin-left: 256px;
   }
 
   #desktop-sidebar .nav-item.active,
@@ -90,7 +114,8 @@ html, body {
     box-shadow: inset 3px 0 0 #2563eb;
   }
 
-  #eduhadir-shell main[id^="view-"] {
+  #eduhadir-shell main[id^="view-"],
+  main[id^="view-"] {
     max-width: 1280px;
     width: 100%;
     margin-left: auto;
@@ -99,12 +124,25 @@ html, body {
 }
 
 @media print {
+  html,
+  body {
+    overflow: visible !important;
+    height: auto !important;
+    background-color: #ffffff !important;
+  }
+
   #desktop-sidebar,
-  #mobile-bottom-nav {
+  #mobile-bottom-nav,
+  nav.fixed.bottom-0,
+  [id*="bottom-nav"] {
     display: none !important;
   }
 
+  body:has(#desktop-sidebar) > header,
+  body:has(#desktop-sidebar) > main[id^="view-"],
+  body:has(#desktop-sidebar) > #eduhadir-shell > div,
   #eduhadir-shell {
+    margin-left: 0 !important;
     display: block !important;
   }
 }
