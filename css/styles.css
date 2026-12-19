@@ -1,9 +1,8 @@
 html, body {
-  min-height: 100%;
+  height: 100%;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: #f1f5f9;
   color: #172033;
@@ -23,89 +22,4 @@ html, body {
   width: 100% !important;
   height: 100% !important;
   border-radius: 1rem;
-}
-
-/* =========================================================
-   RESPONSIF TABLET & LAPTOP (TANPA MEMISAHKAN ELEMEN)
-   ========================================================= */
-@media (min-width: 768px) {
-  main[id^="view-"] {
-    max-width: 1120px;
-    width: 100%;
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  #add-student-modal,
-  #edit-student-modal {
-    position: fixed;
-    inset: 0;
-    align-items: center !important;
-    justify-content: center !important;
-    padding: 1.5rem;
-  }
-
-  #add-student-modal > div,
-  #edit-student-modal > div {
-    width: 100%;
-    max-width: 540px;
-    border-radius: 1.5rem !important;
-    max-height: 90vh;
-    overflow-y: auto;
-  }
-
-  #dashboard-class-summary .grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.625rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  body {
-    padding-left: 0 !important;
-  }
-
-  /* Sembunyikan sidebar jika belum diaktifkan secara resmi di index.html */
-  #desktop-sidebar:not(.is-ready) {
-    display: none !important;
-  }
-
-  #desktop-sidebar.is-ready .nav-item.active,
-  #desktop-sidebar.is-ready .nav-item[aria-current="page"] {
-    background-color: #eff6ff;
-    color: #1d4ed8;
-    box-shadow: inset 3px 0 0 #2563eb;
-  }
-
-  #dashboard-class-summary {
-    max-height: none !important;
-    overflow-y: visible !important;
-  }
-
-  #dashboard-class-summary .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-  }
-
-  #dash-student-table-container {
-    max-height: 28rem !important;
-  }
-
-  main[id^="view-"] {
-    max-width: 1280px;
-  }
-}
-
-@media print {
-  html, body {
-    overflow: visible !important;
-    height: auto !important;
-    padding-left: 0 !important;
-    background-color: #ffffff !important;
-  }
-
-  #desktop-sidebar {
-    display: none !important;
-  }
 }
