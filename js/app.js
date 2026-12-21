@@ -3165,11 +3165,39 @@ function normalizeGenderLP(student) {
   return "";
 }
 
+function getActiveNpsn() {
+  return String(
+    (typeof ACTIVE_NPSN !== "undefined" && ACTIVE_NPSN) ||
+    localStorage.getItem("SCHOOL_NPSN") ||
+    localStorage.getItem("EDUMARKET_NPSN") ||
+    ""
+  ).trim();
+}
+
+function filterByActiveNpsn(rows = []) {
+  if (!Array.isArray(rows)) return [];
+  const npsn = getActiveNpsn();
+  if (!npsn) return rows;
+
+  return rows.filter((row) => {
+    if (!row || typeof row !== "object") return false;
+    if (row.npsn === undefined || row.npsn === null || String(row.npsn).trim() === "") {
+      return true;
+    }
+    return String(row.npsn).trim() === npsn;
+  });
+}
+
 async function getStudentsForDashboardSummary(students = []) {
-  if (Array.isArray(students) && students.length > 0) return students;
+  const activeNpsn = getActiveNpsn();
+
+  if (Array.isArray(students) && students.length > 0) {
+    return activeNpsn ? filterByActiveNpsn(students) : students;
+  }
 
   if (typeof cachedStudents !== "undefined" && Array.isArray(cachedStudents) && cachedStudents.length > 0) {
-    return cachedStudents;
+    const filteredCached = activeNpsn ? filterByActiveNpsn(cachedStudents) : cachedStudents;
+    if (filteredCached.length > 0 || !activeNpsn) return filteredCached;
   }
 
   if (typeof db !== "undefined" && db) {
@@ -3181,8 +3209,9 @@ async function getStudentsForDashboardSummary(students = []) {
         req.onerror = () => resolve([]);
       });
       if (Array.isArray(rows) && rows.length > 0) {
-        if (typeof cachedStudents !== "undefined") cachedStudents = rows;
-        return rows;
+        const filteredRows = activeNpsn ? filterByActiveNpsn(rows) : rows;
+        if (typeof cachedStudents !== "undefined") cachedStudents = filteredRows;
+        return filteredRows;
       }
     } catch (_) {}
   }
@@ -3201,26 +3230,26 @@ async function fetchStudentsGenderFromSupabase(students = []) {
     return students;
   }
 
-  const npsn =
-    (typeof ACTIVE_NPSN !== "undefined" && ACTIVE_NPSN) ||
-    localStorage.getItem("SCHOOL_NPSN") ||
-    localStorage.getItem("EDUMARKET_NPSN") ||
-    "";
-
+  const npsn = getActiveNpsn();
   if (!npsn) return students;
 
   try {
     const { data, error } = await supabaseClient
       .from("siswa")
-      .select("id, id_siswa, nisn, jk")
+      .select("id, id_siswa, nisn, jk, npsn")
       .eq("npsn", npsn);
 
     if (error || !Array.isArray(data) || data.length === 0) return students;
 
+    const scopedData = data.filter(
+      (row) => !row.npsn || String(row.npsn).trim() === npsn
+    );
+    if (scopedData.length === 0) return students;
+
     const jkById = new Map();
     const jkByNisn = new Map();
 
-    data.forEach((row) => {
+    scopedData.forEach((row) => {
       const jkClean = normalizeGenderLP(row);
       if (!jkClean) return;
       if (row.id) jkById.set(String(row.id).trim(), jkClean);
