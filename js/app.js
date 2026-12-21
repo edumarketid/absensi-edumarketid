@@ -3337,7 +3337,7 @@ async function renderDashboardClassSummary(students = [], containerId = "dashboa
           <span class="px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-400/30">P: ${totals.p}</span>
         </div>
       </div>
-      <div class="grid grid-cols-1 gap-2">
+<div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2">
         ${classCardsHtml}
       </div>
     </div>
