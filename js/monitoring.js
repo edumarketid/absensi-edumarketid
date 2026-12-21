@@ -28,6 +28,31 @@ function getActiveSchoolIdSafe() {
   return fromStorage || null;
 }
 
+function normalizeScopeCodeSafe(val) {
+  return String(val || "").replace(/\s+/g, "").trim();
+}
+
+function isRecordInActiveSchoolScopeSafe(row) {
+  if (!row || typeof row !== "object") return false;
+  const activeNpsn = normalizeScopeCodeSafe(getActiveNpsnSafe());
+  const activeSchoolId = normalizeScopeCodeSafe(getActiveSchoolIdSafe());
+  if (!activeNpsn && !activeSchoolId) return true;
+
+  const rowNpsn = normalizeScopeCodeSafe(row.npsn);
+  const rowSchoolId = normalizeScopeCodeSafe(row.sekolah_id || row.school_id);
+
+  if (activeNpsn && rowNpsn) return rowNpsn === activeNpsn;
+  if (activeSchoolId && rowSchoolId) return rowSchoolId === activeSchoolId;
+  return false;
+}
+
+function getScopedActiveStudentsSafe() {
+  const list = Array.isArray(cachedStudents) ? cachedStudents : [];
+  return list.filter(
+    (s) => s && (s.active === undefined || s.active === true) && isRecordInActiveSchoolScopeSafe(s)
+  );
+}
+
 function buildWaDeepLinkButtonSafe(waRecord = {}, labelText = "WA Wali") {
   if (typeof renderWaDeepLinkButtonHtml !== "function") {
     return "";
@@ -35,11 +60,63 @@ function buildWaDeepLinkButtonSafe(waRecord = {}, labelText = "WA Wali") {
   return renderWaDeepLinkButtonHtml(waRecord, labelText);
 }
 
+async function getScopedAttendanceRecordsForDateSafe(targetDate) {
+  const activeNpsn = getActiveNpsnSafe();
+  const activeSchoolId = getActiveSchoolIdSafe();
+
+  let cloudRows = [];
+  if (
+    navigator.onLine &&
+    typeof supabaseClient !== "undefined" &&
+    supabaseClient &&
+    (activeNpsn || activeSchoolId)
+  ) {
+    try {
+      let query = supabaseClient
+        .from("absensi_harian")
+        .select("log_id, tanggal, id_siswa, siswa_id, nama, kelas, jam_pagi, status_pagi, jam_siang, status_siang, status_akhir, status_kehadiran, npsn, sekolah_id")
+        .eq("tanggal", targetDate);
+
+      query = activeNpsn
+        ? query.eq("npsn", activeNpsn)
+        : query.eq("sekolah_id", activeSchoolId);
+
+      const { data, error } = await query;
+      if (!error && Array.isArray(data)) {
+        cloudRows = data;
+      }
+    } catch (_) {}
+  }
+
+  const queueRecords = typeof getAllQueueFromDB === "function" ? await getAllQueueFromDB() : [];
+  const localHist = typeof getAllLocalHistoryFromDB === "function" ? await getAllLocalHistoryFromDB() : [];
+
+  const merged = [
+    ...cloudRows,
+    ...(Array.isArray(fetchedTodayAttendance) ? fetchedTodayAttendance : []),
+    ...(Array.isArray(fetchedAttendanceHistory) ? fetchedAttendanceHistory : []),
+    ...(Array.isArray(localHist) ? localHist : []),
+    ...(Array.isArray(queueRecords) ? queueRecords : [])
+  ].filter((r) => formatCleanDateLocal(r.tanggal) === targetDate && isRecordInActiveSchoolScopeSafe(r));
+
+  const dedup = new Map();
+  merged.forEach((r) => {
+    const idS = String(r.id_siswa || r.siswa_id || "").trim().toUpperCase();
+    if (!idS) return;
+    dedup.set(idS, {
+      ...r,
+      id_siswa: idS,
+      tanggal: targetDate
+    });
+  });
+
+  return Array.from(dedup.values());
+}
+
 async function renderDashboardView() {
-  if (!cachedStudents || cachedStudents.length === 0) {
-    if (typeof loadStudentsView === "function") {
-      await loadStudentsView();
-    }
+  const scopedStudents = getScopedActiveStudentsSafe();
+  if (scopedStudents.length === 0 && typeof loadStudentsView === "function") {
+    await loadStudentsView();
   }
 
   const dateInputEl = document.getElementById("dashboard-date-filter");
@@ -51,13 +128,8 @@ async function renderDashboardView() {
 
   if (dateInputEl) dateInputEl.value = targetDate;
 
-  const queueRecords = await getAllQueueFromDB();
-  const localHist = await getAllLocalHistoryFromDB();
-
-  const rawRecords = [...fetchedTodayAttendance, ...fetchedAttendanceHistory, ...localHist, ...queueRecords]
-    .filter((r) => formatCleanDateLocal(r.tanggal) === targetDate);
-
-  const activeStudents = cachedStudents.filter((s) => s.active === undefined || s.active === true);
+  const rawRecords = await getScopedAttendanceRecordsForDateSafe(targetDate);
+  const activeStudents = getScopedActiveStudentsSafe();
 
   const totalStd = activeStudents.length;
   let countHadir = 0;
@@ -69,25 +141,33 @@ async function renderDashboardView() {
   let countBolos = 0;
 
   activeStudents.forEach((std) => {
-    const rec = rawRecords.find((r) => String(r.id_siswa).trim().toUpperCase() === String(std.id_siswa).trim().toUpperCase());
+    const rec = rawRecords.find(
+      (r) => String(r.id_siswa).trim().toUpperCase() === String(std.id_siswa).trim().toUpperCase()
+    );
 
     if (!rec) {
       countAlpa++;
+      return;
+    }
+
+    const stAkhir = String(rec.status_akhir || rec.status_kehadiran || rec.status_presensi || "ALPA").trim().toUpperCase();
+    const stPagi = String(rec.status_pagi || "").trim().toUpperCase();
+
+    if (stPagi === "TERLAMBAT" || stAkhir === "TERLAMBAT") {
+      countTerlambat++;
+      countHadir++;
+    } else if (stAkhir === "HADIR" || stPagi === "HADIR") {
+      countHadir++;
+    } else if (stAkhir === "BOLOS") {
+      countBolos++;
+    } else if (stAkhir === "IZIN") {
+      countIzin++;
+    } else if (stAkhir === "SAKIT") {
+      countSakit++;
+    } else if (stAkhir === "KEGIATAN") {
+      countKegiatan++;
     } else {
-      const stAkhir = String(rec.status_akhir || rec.status_presensi || "ALPA").trim().toUpperCase();
-      const stPagi = String(rec.status_pagi || "").trim().toUpperCase();
-
-      if (stAkhir === "HADIR" || stPagi === "HADIR") countHadir++;
-      else if (stAkhir === "ALPA") countAlpa++;
-      else if (stAkhir === "BOLOS") countBolos++;
-      else if (stAkhir === "IZIN") countIzin++;
-      else if (stAkhir === "SAKIT") countSakit++;
-      else if (stAkhir === "KEGIATAN") countKegiatan++;
-
-      if (stPagi === "TERLAMBAT" || stAkhir === "TERLAMBAT") {
-        countTerlambat++;
-        countHadir++;
-      }
+      countAlpa++;
     }
   });
 
@@ -107,42 +187,12 @@ async function renderDashboardView() {
   setElText("dash-count-izinsakit", countIzin + countSakit);
   setElText("dash-count-kegiatan", countKegiatan);
 
-  if (typeof renderDashboardClassSummary === "function") renderDashboardClassSummary(rawRecords);
-  if (typeof renderDashboardStudentTable === "function") renderDashboardStudentTable();
-}
-
-function renderDashboardClassSummary(rawRecords) {
-  const container = document.getElementById("dashboard-class-summary");
-  if (!container) return;
-  const activeStudents = cachedStudents.filter((s) => s.active === undefined || s.active === true);
-  const classes = [...new Set(activeStudents.map((s) => s.kelas))].filter(Boolean).sort();
-
-  if (classes.length === 0) {
-    container.innerHTML = `<div class="text-[10px] text-gray-400 text-center py-2">Belum ada data kelas.</div>`;
-    return;
+  if (typeof renderDashboardClassSummary === "function") {
+    await renderDashboardClassSummary(activeStudents, "dashboard-class-summary");
   }
-
-  container.innerHTML = classes.map((cls) => {
-    const stds = activeStudents.filter((s) => s.kelas === cls);
-    let hadirVal = 0;
-    stds.forEach((std) => {
-      const rec = rawRecords.find((r) => String(r.id_siswa).trim().toUpperCase() === String(std.id_siswa).trim().toUpperCase());
-      if (rec) {
-        const st = String(rec.status_akhir || rec.status_presensi || "HADIR").toUpperCase();
-        if (st === "HADIR") hadirVal++;
-      }
-    });
-    const pct = stds.length > 0 ? Math.round((hadirVal / stds.length) * 100) : 0;
-    return `
-      <div class="p-2 bg-slate-50 border border-gray-100 rounded-xl flex items-center justify-between text-xs">
-        <div>
-          <span class="font-bold text-gray-800">${cls}</span>
-          <p class="text-[10px] text-gray-500">${hadirVal} dari ${stds.length} siswa hadir</p>
-        </div>
-        <span class="font-black text-xs ${pct >= 85 ? "text-emerald-600" : "text-amber-600"}">${pct}%</span>
-      </div>
-    `;
-  }).join("");
+  if (typeof renderDashboardStudentTable === "function") {
+    await renderDashboardStudentTable();
+  }
 }
 
 async function renderDashboardStudentTable() {
@@ -154,20 +204,18 @@ async function renderDashboardStudentTable() {
   const selectedStatus = document.getElementById("dash-filter-status") ? document.getElementById("dash-filter-status").value : "ALL";
   const searchQ = document.getElementById("dash-search-student") ? document.getElementById("dash-search-student").value.toLowerCase() : "";
 
-  const queueRecords = await getAllQueueFromDB();
-  const localHist = await getAllLocalHistoryFromDB();
-  const rawRecords = [...fetchedTodayAttendance, ...fetchedAttendanceHistory, ...localHist, ...queueRecords].filter((r) => formatCleanDateLocal(r.tanggal) === targetDate);
-
+  const rawRecords = await getScopedAttendanceRecordsForDateSafe(targetDate);
   const container = document.getElementById("dash-student-table-container");
   if (!container) return;
-  const activeStudents = cachedStudents.filter((s) => s.active === undefined || s.active === true);
+
+  const activeStudents = getScopedActiveStudentsSafe();
 
   const filtered = activeStudents.filter((std) => {
     const matchClass = selectedClass === "ALL" || std.kelas === selectedClass;
-    const matchQ = std.nama.toLowerCase().includes(searchQ) || std.id_siswa.toLowerCase().includes(searchQ);
+    const matchQ = (std.nama || "").toLowerCase().includes(searchQ) || (std.id_siswa || "").toLowerCase().includes(searchQ);
 
     const rec = rawRecords.find((r) => String(r.id_siswa).trim().toUpperCase() === String(std.id_siswa).trim().toUpperCase());
-    const status = rec ? String(rec.status_akhir || rec.status_presensi || "HADIR").toUpperCase() : "ALPA";
+    const status = rec ? String(rec.status_akhir || rec.status_kehadiran || rec.status_presensi || "HADIR").toUpperCase() : "ALPA";
     const matchStatus = selectedStatus === "ALL" || status === selectedStatus;
 
     return matchClass && matchQ && matchStatus;
@@ -180,7 +228,7 @@ async function renderDashboardStudentTable() {
 
   container.innerHTML = filtered.map((std) => {
     const rec = rawRecords.find((r) => String(r.id_siswa).trim().toUpperCase() === String(std.id_siswa).trim().toUpperCase());
-    const status = rec ? String(rec.status_akhir || rec.status_presensi || "HADIR").toUpperCase() : "ALPA";
+    const status = rec ? String(rec.status_akhir || rec.status_kehadiran || rec.status_presensi || "HADIR").toUpperCase() : "ALPA";
     const jamScan = rec ? (rec.jam_pagi || rec.jam_siang || rec.jam || "-") : "-";
 
     let badgeStyle = "bg-gray-100 text-gray-700";
@@ -204,7 +252,7 @@ async function renderDashboardStudentTable() {
 }
 
 function showStudentDetailModal(idSiswa) {
-  const std = cachedStudents.find((s) => s.id_siswa === idSiswa);
+  const std = getScopedActiveStudentsSafe().find((s) => s.id_siswa === idSiswa);
   if (!std) return;
 
   document.getElementById("modal-std-name").innerText = std.nama;
@@ -213,7 +261,12 @@ function showStudentDetailModal(idSiswa) {
   const d = new Date();
   const realTodayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const targetDate = formatCleanDateLocal(document.getElementById("dashboard-date-filter").value) || realTodayStr;
-  const rec = [...fetchedTodayAttendance, ...fetchedAttendanceHistory].find((r) => String(r.id_siswa).trim().toUpperCase() === String(idSiswa).trim().toUpperCase() && formatCleanDateLocal(r.tanggal) === targetDate);
+  const rec = [...fetchedTodayAttendance, ...fetchedAttendanceHistory].find(
+    (r) =>
+      isRecordInActiveSchoolScopeSafe(r) &&
+      String(r.id_siswa).trim().toUpperCase() === String(idSiswa).trim().toUpperCase() &&
+      formatCleanDateLocal(r.tanggal) === targetDate
+  );
 
   const contentEl = document.getElementById("modal-std-status-content");
   if (rec) {
@@ -221,7 +274,7 @@ function showStudentDetailModal(idSiswa) {
       <p>Tanggal: <b>${rec.tanggal}</b></p>
       <p>Jam Pagi: <b>${rec.jam_pagi || "-"}</b> | Jam Siang: <b>${rec.jam_siang || "-"}</b></p>
       <p>Status Pagi: <b>${rec.status_pagi || "-"}</b> | Status Siang: <b>${rec.status_siang || "-"}</b></p>
-      <p>Status Akhir Presensi: <b class="text-blue-700">${rec.status_akhir || rec.status_presensi || "HADIR"}</b></p>
+      <p>Status Akhir Presensi: <b class="text-blue-700">${rec.status_akhir || rec.status_kehadiran || rec.status_presensi || "HADIR"}</b></p>
     `;
   } else {
     contentEl.innerHTML = `<p class="text-rose-600 font-bold">Belum Melakukan Absensi / Tanpa Keterangan (Alpa)</p>`;
@@ -239,7 +292,9 @@ function onMonitoringDateChange() {
   const realTodayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const targetDate = formatCleanDateLocal(document.getElementById("monitoring-date-filter").value) || realTodayStr;
   updateMonitoringDashboard();
-  if (navigator.onLine) autoDownloadMasterStudents(targetDate);
+  if (navigator.onLine && typeof autoDownloadMasterStudents === "function") {
+    autoDownloadMasterStudents(targetDate);
+  }
 }
 
 async function updateMonitoringDashboard() {
@@ -250,13 +305,10 @@ async function updateMonitoringDashboard() {
   const selectedSessionFilter = document.getElementById("monitoring-session-filter").value;
   const selectedStatusFilter = document.getElementById("monitoring-status-filter").value || "ALL";
 
-  const queueRecords = await getAllQueueFromDB();
-  const localHist = await getAllLocalHistoryFromDB();
-
-  const rawRecords = [...fetchedTodayAttendance, ...fetchedAttendanceHistory, ...localHist, ...queueRecords].filter((r) => formatCleanDateLocal(r.tanggal) === targetDate);
-
-  const activeStudents = cachedStudents.filter((s) => s.active === undefined || s.active === true);
+  const rawRecords = await getScopedAttendanceRecordsForDateSafe(targetDate);
+  const activeStudents = getScopedActiveStudentsSafe();
   const classStudents = activeStudents.filter((s) => selectedClass === "ALL" || s.kelas === selectedClass);
+
   let hadir = 0;
   let terlambat = 0;
   let alpa = 0;
@@ -268,30 +320,26 @@ async function updateMonitoringDashboard() {
   const dateObj = new Date(targetDate + "T00:00:00");
   const timeConfig = getTodayTimeConfig(dateObj);
   const now = new Date();
-  const todayFormatted = realTodayStr;
   const nowStr = padZeroTime(now.toTimeString().split(" ")[0]);
-
-  const isPastSiangLimit = targetDate < todayFormatted || (targetDate === todayFormatted && nowStr >= timeConfig.sLimit + ":01");
+  const isPastSiangLimit = targetDate < realTodayStr || (targetDate === realTodayStr && nowStr >= timeConfig.sLimit + ":01");
 
   classStudents.forEach((std) => {
-    const stdRec = rawRecords.find((r) =>
-      String(r.id_siswa).trim().toUpperCase() === String(std.id_siswa).trim().toUpperCase() &&
-      formatCleanDateLocal(r.tanggal) === targetDate
+    const stdRec = rawRecords.find(
+      (r) =>
+        String(r.id_siswa).trim().toUpperCase() === String(std.id_siswa).trim().toUpperCase() &&
+        formatCleanDateLocal(r.tanggal) === targetDate
     );
 
     let targetStatus = "";
     if (stdRec) {
       if (selectedSessionFilter === "PAGI") {
-        targetStatus = String(stdRec.status_pagi || stdRec.status_presensi || stdRec.status_akhir || "").toUpperCase();
+        targetStatus = String(stdRec.status_pagi || stdRec.status_kehadiran || stdRec.status_akhir || "").toUpperCase();
       } else if (selectedSessionFilter === "SIANG") {
-        targetStatus = String(stdRec.status_siang || stdRec.status_presensi || stdRec.status_akhir || "").toUpperCase();
+        targetStatus = String(stdRec.status_siang || stdRec.status_kehadiran || stdRec.status_akhir || "").toUpperCase();
       }
     }
 
-    let evalStatus = targetStatus;
-    if (!targetStatus || targetStatus === "") {
-      evalStatus = isPastSiangLimit ? "ALPA" : "BELUM";
-    }
+    const evalStatus = !targetStatus ? (isPastSiangLimit ? "ALPA" : "BELUM") : targetStatus;
 
     if (evalStatus === "HADIR") hadir++;
     else if (evalStatus === "TERLAMBAT") terlambat++;
@@ -300,13 +348,7 @@ async function updateMonitoringDashboard() {
     else if (evalStatus === "IZIN") izin++;
     else if (evalStatus === "KEGIATAN") kegiatan++;
 
-    let matchStatus = false;
-    if (selectedStatusFilter === "ALL") {
-      matchStatus = true;
-    } else {
-      matchStatus = evalStatus === selectedStatusFilter;
-    }
-
+    const matchStatus = selectedStatusFilter === "ALL" || evalStatus === selectedStatusFilter;
     if (matchStatus) {
       filteredActionStudents.push({
         student: std,
@@ -334,7 +376,7 @@ function renderClassBarChartHorizontal(attendanceRecords, selectedSessionFilter)
   const ctx = document.getElementById("classBarChart").getContext("2d");
   if (myBarChart) myBarChart.destroy();
 
-  const activeStudents = cachedStudents.filter((s) => s.active === undefined || s.active === true);
+  const activeStudents = getScopedActiveStudentsSafe();
   const classes = [...new Set(activeStudents.map((s) => s.kelas))].filter(Boolean).sort();
   const labels = [];
   const percentages = [];
@@ -344,18 +386,17 @@ function renderClassBarChartHorizontal(attendanceRecords, selectedSessionFilter)
     let countHadirVal = 0;
 
     studentsInCls.forEach((std) => {
-      const stdRec = attendanceRecords.find((r) =>
-        String(r.id_siswa).trim().toUpperCase() === String(std.id_siswa).trim().toUpperCase()
+      const stdRec = attendanceRecords.find(
+        (r) => String(r.id_siswa).trim().toUpperCase() === String(std.id_siswa).trim().toUpperCase()
       );
 
       if (stdRec) {
         let st = "";
         if (selectedSessionFilter === "PAGI") {
-          st = String(stdRec.status_pagi || stdRec.status_presensi || stdRec.status_akhir || "").toUpperCase();
+          st = String(stdRec.status_pagi || stdRec.status_kehadiran || stdRec.status_akhir || "").toUpperCase();
         } else if (selectedSessionFilter === "SIANG") {
-          st = String(stdRec.status_siang || stdRec.status_presensi || stdRec.status_akhir || "").toUpperCase();
+          st = String(stdRec.status_siang || stdRec.status_kehadiran || stdRec.status_akhir || "").toUpperCase();
         }
-
         if (st === "HADIR" || st === "TERLAMBAT") countHadirVal++;
       }
     });
@@ -371,7 +412,7 @@ function renderClassBarChartHorizontal(attendanceRecords, selectedSessionFilter)
   myBarChart = new Chart(ctx, {
     type: "bar",
     data: {
-      labels: labels,
+      labels,
       datasets: [{
         label: "% Kehadiran",
         data: percentages,
@@ -392,8 +433,7 @@ function renderClassBarChartHorizontal(attendanceRecords, selectedSessionFilter)
       onClick: (e, elements) => {
         if (elements.length > 0) {
           const idx = elements[0].index;
-          const selectedCls = labels[idx];
-          document.getElementById("monitoring-class-filter").value = selectedCls;
+          document.getElementById("monitoring-class-filter").value = labels[idx];
           updateMonitoringDashboard();
         }
       }
@@ -436,11 +476,7 @@ function renderMonitoringActionListFiltered(targetDate, studentItems, isPastLimi
     else if (st === "KEGIATAN") badgeStyle = "bg-purple-100 text-purple-800";
     else if (st === "BELUM") badgeStyle = "bg-amber-50 text-amber-700 border border-amber-200";
 
-    const jamVal =
-      selectedSessionFilter === "SIANG"
-        ? (rec.jam_siang || rec.jam || "")
-        : (rec.jam_pagi || rec.jam || "");
-
+    const jamVal = selectedSessionFilter === "SIANG" ? (rec.jam_siang || rec.jam || "") : (rec.jam_pagi || rec.jam || "");
     const waBtnHtml = buildWaDeepLinkButtonSafe({
       npsn: std.npsn || rec.npsn || activeNpsn || "",
       id_siswa: std.id_siswa,
@@ -463,9 +499,7 @@ function renderMonitoringActionListFiltered(targetDate, studentItems, isPastLimi
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             ${waBtnHtml}
-            <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full ${badgeStyle}">
-              ${st}
-            </span>
+            <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full ${badgeStyle}">${st}</span>
           </div>
         </div>
         <div class="grid grid-cols-5 gap-1 pt-1">
@@ -483,7 +517,7 @@ function renderMonitoringActionListFiltered(targetDate, studentItems, isPastLimi
 }
 
 async function setManualPresensiAction(idSiswa, status, targetDate) {
-  const student = cachedStudents.find((s) => s.id_siswa === idSiswa);
+  const student = getScopedActiveStudentsSafe().find((s) => s.id_siswa === idSiswa);
   if (!student) return;
 
   const npsn = getActiveNpsnSafe();
@@ -493,9 +527,11 @@ async function setManualPresensiAction(idSiswa, status, targetDate) {
   const timeStr = padZeroTime(isManualTimeMode && customScanTimeOverride ? customScanTimeOverride : new Date().toTimeString().split(" ")[0].substring(0, 5));
   const queueId = npsn ? `${npsn}_${cleanTargetDate}_${idSiswa}` : `${cleanTargetDate}_${idSiswa}`;
 
-  const existing = fetchedTodayAttendance.find((r) =>
-    String(r.id_siswa).trim().toUpperCase() === String(idSiswa).trim().toUpperCase() &&
-    formatCleanDateLocal(r.tanggal) === cleanTargetDate
+  const existing = fetchedTodayAttendance.find(
+    (r) =>
+      isRecordInActiveSchoolScopeSafe(r) &&
+      String(r.id_siswa).trim().toUpperCase() === String(idSiswa).trim().toUpperCase() &&
+      formatCleanDateLocal(r.tanggal) === cleanTargetDate
   );
 
   let jamPagi = existing ? (existing.jam_pagi || "") : "";
@@ -511,11 +547,9 @@ async function setManualPresensiAction(idSiswa, status, targetDate) {
     statusSiang = status;
   }
 
-  const statusAkhir = status;
-
   const record = {
     queue_id: queueId,
-    npsn: npsn,
+    npsn,
     sekolah_id: schoolId,
     tanggal: cleanTargetDate,
     jam: timeStr,
@@ -523,28 +557,27 @@ async function setManualPresensiAction(idSiswa, status, targetDate) {
     nama: student.nama,
     kelas: student.kelas,
     sesi: selectedSessionFilter,
-    status_presensi: statusAkhir,
+    status_presensi: status,
     status_pagi: statusPagi,
     jam_pagi: jamPagi,
     status_siang: statusSiang,
     jam_siang: jamSiang,
-    status_akhir: statusAkhir,
+    status_akhir: status,
     timestamp: Date.now()
   };
 
   await saveToAttendanceQueue(record);
   await saveToLocalHistoryDB(record);
 
-  fetchedTodayAttendance = fetchedTodayAttendance.filter((r) => !(
+  const sameKey = (r) =>
+    isRecordInActiveSchoolScopeSafe(r) &&
     String(r.id_siswa).trim().toUpperCase() === String(idSiswa).trim().toUpperCase() &&
-    formatCleanDateLocal(r.tanggal) === cleanTargetDate
-  ));
+    formatCleanDateLocal(r.tanggal) === cleanTargetDate;
+
+  fetchedTodayAttendance = fetchedTodayAttendance.filter((r) => !sameKey(r));
   fetchedTodayAttendance.push(record);
 
-  fetchedAttendanceHistory = fetchedAttendanceHistory.filter((r) => !(
-    String(r.id_siswa).trim().toUpperCase() === String(idSiswa).trim().toUpperCase() &&
-    formatCleanDateLocal(r.tanggal) === cleanTargetDate
-  ));
+  fetchedAttendanceHistory = fetchedAttendanceHistory.filter((r) => !sameKey(r));
   fetchedAttendanceHistory.push(record);
 
   setTimeout(() => {
@@ -552,7 +585,7 @@ async function setManualPresensiAction(idSiswa, status, targetDate) {
     renderDashboardView();
   }, 150);
 
-  if (navigator.onLine) syncQueueToGAS();
+  if (navigator.onLine && typeof syncQueueToGAS === "function") syncQueueToGAS();
 }
 
 function renderPieChart(hadir, terlambat, alpa, sakit, izin, kegiatan, totalStudentsCount) {
@@ -611,9 +644,10 @@ function removeLocalTLStatus(idSiswa) {
 }
 
 async function getMergedDeduplicatedAttendanceHistory() {
-  const localHist = await getAllLocalHistoryFromDB();
-  const queueHist = await getAllQueueFromDB();
-  const combined = [...fetchedAttendanceHistory, ...fetchedTodayAttendance, ...localHist, ...queueHist];
+  const localHist = typeof getAllLocalHistoryFromDB === "function" ? await getAllLocalHistoryFromDB() : [];
+  const queueHist = typeof getAllQueueFromDB === "function" ? await getAllQueueFromDB() : [];
+  const combined = [...fetchedAttendanceHistory, ...fetchedTodayAttendance, ...localHist, ...queueHist]
+    .filter((r) => isRecordInActiveSchoolScopeSafe(r));
 
   const uniqueMap = new Map();
   combined.forEach((r) => {
@@ -626,7 +660,7 @@ async function getMergedDeduplicatedAttendanceHistory() {
         id_siswa: idS,
         status_pagi: String(r.status_pagi || r.STATUS_PAGI || "").trim().toUpperCase(),
         status_siang: String(r.status_siang || r.STATUS_SIANG || "").trim().toUpperCase(),
-        status_akhir: String(r.status_akhir || r.STATUS_AKHIR || r.status_presensi || "").trim().toUpperCase()
+        status_akhir: String(r.status_akhir || r.STATUS_AKHIR || r.status_kehadiran || r.status_presensi || "").trim().toUpperCase()
       });
     }
   });
@@ -684,19 +718,21 @@ async function sendTLClassSummaryWA() {
 
   const allHistory = await getMergedDeduplicatedAttendanceHistory();
   const tlStore = getLocalTLStatusList();
-  const activeStudents = cachedStudents.filter((s) => (s.active === undefined || s.active === true) && s.kelas === selectedClass);
+  const activeStudents = getScopedActiveStudentsSafe().filter((s) => s.kelas === selectedClass);
 
   if (activeStudents.length === 0) return alert(`Tidak ada siswa di kelas ${selectedClass}.`);
 
-  const detectedStudents = [];
-
-  activeStudents.forEach((std) => {
-    const categories = evaluateStudentViolations(std, allHistory);
-    if (categories.length > 0) {
-      const isDone = !!tlStore[std.id_siswa];
-      detectedStudents.push({ nama: std.nama, kategori: categories.join(", "), status: isDone ? "Sudah Ditindak" : "Perlu Penanganan" });
-    }
-  });
+  const detectedStudents = activeStudents
+    .map((std) => {
+      const categories = evaluateStudentViolations(std, allHistory);
+      if (categories.length === 0) return null;
+      return {
+        nama: std.nama,
+        kategori: categories.join(", "),
+        status: tlStore[std.id_siswa] ? "Sudah Ditindak" : "Perlu Penanganan"
+      };
+    })
+    .filter(Boolean);
 
   if (detectedStudents.length === 0) return alert(`Selamat! Tidak ada siswa di kelas ${selectedClass} yang terdeteksi melanggar.`);
 
@@ -722,7 +758,7 @@ async function renderTindakLanjutView() {
     try {
       const { data: fullHistData } = await supabaseClient
         .from("absensi_harian")
-        .select("log_id, tanggal, id_siswa, siswa_id, nama, kelas, jam_pagi, status_pagi, jam_siang, status_siang, status_akhir, status_kehadiran, npsn")
+        .select("log_id, tanggal, id_siswa, siswa_id, nama, kelas, jam_pagi, status_pagi, jam_siang, status_siang, status_akhir, status_kehadiran, npsn, sekolah_id")
         .eq("npsn", npsn);
 
       if (fullHistData && Array.isArray(fullHistData)) {
@@ -734,6 +770,7 @@ async function renderTindakLanjutView() {
           return {
             queue_id: String(logId),
             npsn: a.npsn || npsn,
+            sekolah_id: a.sekolah_id || null,
             tanggal: tgl,
             id_siswa: idS,
             nama: a.nama || "",
@@ -774,29 +811,27 @@ async function renderTindakLanjutView() {
 
   const allHistory = await getMergedDeduplicatedAttendanceHistory();
   const tlStore = getLocalTLStatusList();
+  const filteredByClassStudents = getScopedActiveStudentsSafe().filter(
+    (s) => selectedClassFilter === "ALL" || s.kelas === selectedClassFilter
+  );
 
-  const activeStudents = cachedStudents.filter((s) => s.active === undefined || s.active === true);
-  const filteredByClassStudents = activeStudents.filter((s) => selectedClassFilter === "ALL" || s.kelas === selectedClassFilter);
-
-  const detectedList = [];
-
-  filteredByClassStudents.forEach((std) => {
-    const categories = evaluateStudentViolations(std, allHistory);
-
-    if (categories.length > 0 || tlStore[std.id_siswa]) {
+  const detectedList = filteredByClassStudents
+    .map((std) => {
+      const categories = evaluateStudentViolations(std, allHistory);
+      if (categories.length === 0 && !tlStore[std.id_siswa]) return null;
       const displayCategory = categories.length > 0
         ? categories.join(", ")
         : (tlStore[std.id_siswa]?.kategori || "Riwayat Tindak Lanjut");
 
-      detectedList.push({
+      return {
         student: std,
-        categories: categories,
+        categories,
         categoryText: displayCategory,
         isDone: !!tlStore[std.id_siswa],
         savedInfo: tlStore[std.id_siswa] || null
-      });
-    }
-  });
+      };
+    })
+    .filter(Boolean);
 
   const pendingItems = detectedList.filter((item) => !item.isDone);
   const doneItems = detectedList.filter((item) => item.isDone);
@@ -900,7 +935,7 @@ async function confirmSaveTLAction() {
 
   saveLocalTLStatus(idSiswa, {
     tanggal: todayStr,
-    catatan: catatan,
+    catatan,
     kategori: kategoriText
   });
 
@@ -909,13 +944,13 @@ async function confirmSaveTLAction() {
       const { error } = await supabaseClient
         .from("tindak_lanjut")
         .upsert([{
-          npsn: npsn,
+          npsn,
           sekolah_id: schoolId,
           id_siswa: idSiswa,
           tanggal: todayStr,
-          catatan: catatan,
+          catatan,
           kategori: kategoriText
-        }], { onConflict: "id_siswa" });
+        }], { onConflict: "npsn,id_siswa" });
 
       if (error) {
         alert("Tersimpan di HP, tetapi GAGAL masuk ke database Supabase: " + error.message);
