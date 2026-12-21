@@ -230,15 +230,14 @@ function applySchoolIdentityToUI() {
   const nipInput = findPrincipalNipInputElement();
 
   if (headerEl) {
-  const periodLabel = `${academicYear} • ${semesterVal}`;
-  if (pinVerified && schoolName) {
-    headerEl.innerText = schoolName;
-  } else if (pinVerified && npsn) {
-    headerEl.innerText = `NPSN ${npsn}`;
-  } else {
-    headerEl.innerText = "Input PIN Sekolah";
+    if (pinVerified && schoolName) {
+      headerEl.innerText = schoolName;
+    } else if (pinVerified && npsn) {
+      headerEl.innerText = `NPSN ${npsn}`;
+    } else {
+      headerEl.innerText = "Input PIN Sekolah";
+    }
   }
-}
 
   if (nameInput) nameInput.value = pinVerified ? (schoolName || (npsn ? `NPSN ${npsn}` : "")) : "";
   if (yearInput) yearInput.value = academicYear;
@@ -737,6 +736,7 @@ function normalizeStudentFromServerRow(row, fallbackNpsn, fallbackSchoolId) {
     nama: namaVal,
     nama_lengkap: namaVal,
     kelas: kelasVal || "Umum",
+    jk: String(r.jk || r.jenis_kelamin || dapodikObj["JK"] || "").trim(),
     ttl: String(r.ttl || r.tempat_tanggal_lahir || "-").trim(),
     no_hp: hpVal,
     dapodik_data: dapodikObj,
@@ -800,6 +800,11 @@ async function fetchAndStoreStudentsFromServer(targetNpsn, targetSchoolId) {
     filterStudentsList();
     renderClassSummaryBadges();
     populateClassDropdowns();
+
+    const dashView = document.getElementById("view-dashboard");
+    if (dashView && !dashView.classList.contains("hidden") && typeof renderDashboardClassSummary === "function") {
+      renderDashboardClassSummary(normalized, "dashboard-class-summary");
+    }
     return normalized;
   } catch (e) {
     return [];
@@ -1225,287 +1230,8 @@ function normalizeDapodikPhoneDigits(rawVal) {
   return digits.length >= 10 ? digits : "";
 }
 
-function buildDapodikHeadersList(headerRow = [], subHeaderRow = []) {
-  let lastGroup = "";
-  return headerRow.map((h, idx) => {
-    const mainTitle = String(h ?? "").replace(/\r?\n/g, " ").trim();
-    const subTitle = String((subHeaderRow && subHeaderRow[idx]) ?? "").replace(/\r?\n/g, " ").trim();
-    const isUnnamed = !mainTitle || /^unnamed:\s*\d+$/i.test(mainTitle);
-
-    if (!isUnnamed && subTitle) {
-      lastGroup = mainTitle;
-      return `${mainTitle} - ${subTitle}`;
-    }
-    if (isUnnamed && subTitle && lastGroup) {
-      return `${lastGroup} - ${subTitle}`;
-    }
-    if (!isUnnamed) {
-      lastGroup = mainTitle;
-      return mainTitle;
-    }
-    return `Kolom_${idx + 1}`;
-  });
-}
-
-function extractAllDapodikFieldsFromRow(headers = [], rowCells = [], existingMeta = {}) {
-  const fullData = { ...(existingMeta.dapodik_data || {}) };
-
-  if (Array.isArray(headers) && headers.length > 0 && Array.isArray(rowCells)) {
-    headers.forEach((key, idx) => {
-      const val = rowCells[idx];
-      if (val !== undefined && val !== null && String(val).trim() !== "") {
-        fullData[key] = typeof val === "string" ? val.trim() : val;
-      }
-    });
-  }
-
-  const rawHpCandidate =
-    fullData["HP"] ||
-    fullData["hp"] ||
-    fullData["No HP"] ||
-    fullData["No. HP"] ||
-    existingMeta.no_hp ||
-    fullData["Telepon"] ||
-    fullData["telepon"] ||
-    "";
-
-  const cleanHp = normalizeDapodikPhoneDigits(rawHpCandidate);
-  const nama = String(
-    existingMeta.nama ||
-    existingMeta.nama_siswa ||
-    fullData["Nama"] ||
-    fullData["nama"] ||
-    ""
-  ).trim();
-  const nipd = String(
-    existingMeta.nipd ||
-    existingMeta.nis ||
-    fullData["NIPD"] ||
-    fullData["nipd"] ||
-    ""
-  ).trim();
-  const nisn = String(
-    existingMeta.nisn ||
-    fullData["NISN"] ||
-    fullData["nisn"] ||
-    "-"
-  ).trim();
-  const kelas = String(
-    existingMeta.kelas ||
-    existingMeta.rombel ||
-    fullData["Rombel Saat Ini"] ||
-    fullData["kelas"] ||
-    "Umum"
-  ).trim();
-  const jk = String(existingMeta.jk || fullData["JK"] || "").trim();
-
-  const tempatLahir = String(fullData["Tempat Lahir"] || "").trim();
-  const tglLahir = String(fullData["Tanggal Lahir"] || "").trim();
-  const computedTtl = [tempatLahir, tglLahir].filter(Boolean).join(", ");
-  const ttl = String(existingMeta.ttl || computedTtl || "-").trim();
-
-  return {
-    ...existingMeta,
-    nis: nipd || "-",
-    nipd: nipd,
-    nisn: nisn || "-",
-    nama: nama,
-    kelas: kelas || "Umum",
-    jk: jk,
-    no_hp: cleanHp,
-    ttl: ttl || "-",
-    dapodik_data: fullData
-  };
-}
-
-async function parseExcelAllColumnsFallback(file) {
-  if (typeof XLSX === "undefined" || !file) return [];
-
-  const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: "array" });
-  if (!workbook || !Array.isArray(workbook.SheetNames) || workbook.SheetNames.length === 0) {
-    return [];
-  }
-
-  const preferredSheet =
-    workbook.SheetNames.find((name) => String(name).toLowerCase().includes("peserta didik")) ||
-    workbook.SheetNames[0];
-  const sheet = workbook.Sheets[preferredSheet];
-  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
-  if (!Array.isArray(rows) || rows.length < 2) return [];
-
-  let headerRowIdx = rows.findIndex((r) =>
-    Array.isArray(r) &&
-    r.some((cell) => String(cell ?? "").trim().toLowerCase() === "nama") &&
-    r.some((cell) => String(cell ?? "").trim().toLowerCase().includes("nisn") || String(cell ?? "").trim().toLowerCase().includes("nipd"))
-  );
-  if (headerRowIdx < 0) headerRowIdx = 0;
-
-  const headerRow = rows[headerRowIdx] || [];
-  const nextRow = rows[headerRowIdx + 1] || [];
-  const looksLikeSubHeader =
-    Array.isArray(nextRow) &&
-    nextRow.some((c) => ["tahun lahir", "jenjang pendidikan", "pekerjaan", "penghasilan", "nik"].includes(String(c ?? "").trim().toLowerCase()));
-
-  const headers = buildDapodikHeadersList(headerRow, looksLikeSubHeader ? nextRow : []);
-  const dataStartIdx = headerRowIdx + (looksLikeSubHeader ? 2 : 1);
-
-  const items = [];
-  for (let i = dataStartIdx; i < rows.length; i++) {
-    const cells = rows[i] || [];
-    const mapped = extractAllDapodikFieldsFromRow(headers, cells, {});
-    if (mapped.nama) {
-      items.push(mapped);
-    }
-  }
-  return items;
-}
-
-async function previewCSVFile() {
-  const fileInput = document.getElementById("input-csv-file");
-  const file = fileInput && fileInput.files && fileInput.files[0];
-  if (!file) return;
-
-  const npsn = getCurrentNpsn();
-  const previewContainer = document.getElementById("csv-preview-container");
-  const previewCount = document.getElementById("csv-preview-count");
-  const previewBox = document.getElementById("csv-preview-table-box");
-  const fileName = String(file.name || "").toLowerCase();
-  const isExcel = fileName.endsWith(".xlsx") || fileName.endsWith(".xls") || fileName.endsWith(".ods");
-
-  try {
-    parsedBatchStudents = [];
-
-    if (window.DapodikImporter && typeof window.DapodikImporter.parseDapodikFile === "function") {
-      const res = await window.DapodikImporter.parseDapodikFile(file, { npsn });
-      const rawList = Array.isArray(res && res.students) ? res.students : [];
-      const rawHeaders = Array.isArray(res && res.headers) ? res.headers : [];
-
-      parsedBatchStudents = rawList
-        .map((st, idx) => {
-          const seqCode = formatSequenceCode(idx + 1, 3);
-          const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
-          const extra = extractAllDapodikFieldsFromRow(rawHeaders, [], {
-            ...st,
-            dapodik_data: st.dapodik_data || st.raw || {}
-          });
-
-          return {
-            id_siswa: seqCode,
-            nis: extra.nis,
-            nipd: extra.nipd,
-            nisn: extra.nisn,
-            nama: extra.nama || st.nama || st.nama_siswa || "",
-            kelas: extra.kelas,
-            jk: extra.jk,
-            no_hp: extra.no_hp,
-            ttl: extra.ttl,
-            dapodik_data: extra.dapodik_data,
-            kode_qr: qrKey,
-            qr_code_key: qrKey,
-            active: true
-          };
-        })
-        .filter((s) => s.nama);
-    }
-
-    if (parsedBatchStudents.length === 0 && isExcel) {
-      const excelRows = await parseExcelAllColumnsFallback(file);
-      parsedBatchStudents = excelRows.map((st, idx) => {
-        const seqCode = formatSequenceCode(idx + 1, 3);
-        const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
-        return {
-          id_siswa: seqCode,
-          nis: st.nis,
-          nipd: st.nipd,
-          nisn: st.nisn,
-          nama: st.nama,
-          kelas: st.kelas,
-          jk: st.jk,
-          no_hp: st.no_hp,
-          ttl: st.ttl,
-          dapodik_data: st.dapodik_data || {},
-          kode_qr: qrKey,
-          qr_code_key: qrKey,
-          active: true
-        };
-      });
-    }
-
-    if (parsedBatchStudents.length === 0 && !isExcel) {
-      const text = await file.text();
-      const lines = text.split(/\r\n|\n/);
-      const rawCsvHeaders = lines[0] ? parseCSVLine(lines[0]) : [];
-      let seqCounter = 0;
-
-      for (let i = 1; i < lines.length; i++) {
-        if (!lines[i].trim()) continue;
-        const cols = parseCSVLine(lines[i]);
-
-        if (cols.length >= 3 && cols[2]) {
-          seqCounter += 1;
-          const seqCode = formatSequenceCode(seqCounter, 3);
-          const nipdVal = String(cols[5] || cols[1] || "").trim();
-          const qrKey = buildUniqueQrCode(npsn, seqCode, 3);
-          const extra = extractAllDapodikFieldsFromRow(rawCsvHeaders, cols, {
-            nis: nipdVal || "-",
-            nipd: nipdVal,
-            nisn: cols[1] || "-",
-            nama: cols[2] || "",
-            kelas: cols[3] || "Umum",
-            ttl: cols[4] || "-"
-          });
-
-          parsedBatchStudents.push({
-            id_siswa: seqCode,
-            nis: extra.nis,
-            nipd: extra.nipd,
-            nisn: extra.nisn,
-            nama: extra.nama,
-            kelas: extra.kelas,
-            jk: extra.jk,
-            no_hp: extra.no_hp,
-            ttl: extra.ttl,
-            dapodik_data: extra.dapodik_data || {},
-            kode_qr: qrKey,
-            qr_code_key: qrKey,
-            active: true
-          });
-        }
-      }
-    }
-
-    if (parsedBatchStudents.length > 0) {
-      previewCount.innerText = `${parsedBatchStudents.length} Siswa Terbaca`;
-      previewBox.innerHTML = parsedBatchStudents.map((s, idx) => `
-        <div class="p-1.5 bg-white rounded-lg border border-gray-100 flex flex-col gap-0.5">
-          <div class="flex items-center justify-between">
-            <b>${idx + 1}. ${s.nama}</b>
-            <span class="text-[9px] font-extrabold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded">${s.kelas}</span>
-          </div>
-          <div class="text-[9px] text-gray-500 flex justify-between gap-2">
-            <span>ID: ${s.id_siswa} | QR: ${s.kode_qr || buildUniqueQrCode(npsn, s.id_siswa, 3)} | NIS/NIPD: ${resolveNisNipd(s)}</span>
-            <span class="font-bold text-gray-700">HP: ${s.no_hp || "-"} | TTL: ${s.ttl || "-"}</span>
-          </div>
-        </div>
-      `).join("");
-      previewContainer.classList.remove("hidden");
-    } else {
-      alert("File Dapodik / CSV tidak berisi data siswa yang valid.");
-      previewContainer.classList.add("hidden");
-    }
-  } catch (err) {
-    alert("Gagal membaca file: " + (err && err.message ? err.message : err));
-    previewContainer.classList.add("hidden");
-  }
-}
-
 function normalizeDapodikPhone(rawVal) {
-  let digits = String(rawVal ?? "").replace(/\.0$/, "").replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("0")) digits = "62" + digits.slice(1);
-  else if (digits.startsWith("8")) digits = "62" + digits;
-  return digits.length >= 10 ? digits : "";
+  return normalizeDapodikPhoneDigits(rawVal);
 }
 
 function pickCaseInsensitiveField(rawMap, keys = []) {
@@ -1983,6 +1709,7 @@ async function processBatchUploadSiswa() {
               nama_lengkap: s.nama,
               nama: s.nama,
               kelas: s.kelas,
+              jk: s.jk || null,
               ttl: s.ttl,
               no_hp: cleanHp || null,
               dapodik_data: s.dapodik_data || {},
@@ -2259,22 +1986,15 @@ async function loadStudentsView() {
   const tx = db.transaction("students", "readonly");
   tx.objectStore("students").getAll().onsuccess = async (e) => {
     const rawList = e.target.result || [];
-    const activeNpsn = getCurrentNpsn();
-    const activeSchoolId = getCurrentSchoolId();
-    const scopedList = rawList.filter((s) => {
-      const sNpsn = String((s && s.npsn) || "").trim();
-      const sSchoolId = String((s && (s.sekolah_id || s.school_id)) || "").trim();
-      if (activeNpsn && sNpsn) return sNpsn === activeNpsn;
-      if (activeSchoolId && sSchoolId) return sSchoolId === activeSchoolId;
-      return !activeNpsn && !activeSchoolId;
-    });
+    const scope = getActiveSchoolScope();
+    const scopedList = rawList.filter((s) => isRowInActiveSchoolScope(s, scope));
 
     cachedStudents = typeof isCorruptedStudentRecord === "function"
       ? scopedList.filter((s) => !isCorruptedStudentRecord(s))
       : scopedList;
 
-    if (cachedStudents.length === 0 && navigator.onLine && (activeNpsn || activeSchoolId)) {
-      await fetchAndStoreStudentsFromServer(activeNpsn, activeSchoolId);
+    if (cachedStudents.length === 0 && navigator.onLine && (scope.npsn || scope.schoolId)) {
+      await fetchAndStoreStudentsFromServer(scope.npsn, scope.schoolId);
       return;
     }
 
@@ -3143,7 +2863,6 @@ window.onload = async () => {
   refreshRealtimeSessionUI();
 };
 
-
 function normalizeGenderLP(student) {
   const dapodikObj =
     student && student.dapodik_data && typeof student.dapodik_data === "object"
@@ -3165,39 +2884,59 @@ function normalizeGenderLP(student) {
   return "";
 }
 
-function getActiveNpsn() {
-  return String(
-    (typeof ACTIVE_NPSN !== "undefined" && ACTIVE_NPSN) ||
-    localStorage.getItem("SCHOOL_NPSN") ||
-    localStorage.getItem("EDUMARKET_NPSN") ||
-    ""
+function getActiveSchoolScope() {
+  const npsn = String(
+    (typeof getCurrentNpsn === "function" && getCurrentNpsn()) ||
+      (typeof ACTIVE_NPSN !== "undefined" && ACTIVE_NPSN) ||
+      localStorage.getItem("SCHOOL_NPSN") ||
+      localStorage.getItem("EDUMARKET_NPSN") ||
+      ""
   ).trim();
+
+  const schoolId = String(
+    (typeof getCurrentSchoolId === "function" && getCurrentSchoolId()) ||
+      (typeof ACTIVE_SCHOOL_ID !== "undefined" && ACTIVE_SCHOOL_ID) ||
+      localStorage.getItem("SCHOOL_ID") ||
+      ""
+  ).trim();
+
+  return { npsn, schoolId };
+}
+
+function getActiveNpsn() {
+  return getActiveSchoolScope().npsn;
+}
+
+function isRowInActiveSchoolScope(row, scope = getActiveSchoolScope()) {
+  if (!row || typeof row !== "object") return false;
+  const { npsn, schoolId } = scope;
+  if (!npsn && !schoolId) return true;
+
+  const rowNpsn = String(row.npsn || "").trim();
+  const rowSchoolId = String(row.sekolah_id || row.school_id || "").trim();
+
+  if (npsn && rowNpsn) return rowNpsn === npsn;
+  if (schoolId && rowSchoolId) return rowSchoolId === schoolId;
+  return false;
 }
 
 function filterByActiveNpsn(rows = []) {
   if (!Array.isArray(rows)) return [];
-  const npsn = getActiveNpsn();
-  if (!npsn) return rows;
-
-  return rows.filter((row) => {
-    if (!row || typeof row !== "object") return false;
-    if (row.npsn === undefined || row.npsn === null || String(row.npsn).trim() === "") {
-      return true;
-    }
-    return String(row.npsn).trim() === npsn;
-  });
+  const scope = getActiveSchoolScope();
+  if (!scope.npsn && !scope.schoolId) return rows;
+  return rows.filter((row) => isRowInActiveSchoolScope(row, scope));
 }
 
 async function getStudentsForDashboardSummary(students = []) {
-  const activeNpsn = getActiveNpsn();
+  const scope = getActiveSchoolScope();
 
   if (Array.isArray(students) && students.length > 0) {
-    return activeNpsn ? filterByActiveNpsn(students) : students;
+    return filterByActiveNpsn(students);
   }
 
   if (typeof cachedStudents !== "undefined" && Array.isArray(cachedStudents) && cachedStudents.length > 0) {
-    const filteredCached = activeNpsn ? filterByActiveNpsn(cachedStudents) : cachedStudents;
-    if (filteredCached.length > 0 || !activeNpsn) return filteredCached;
+    const scopedCached = filterByActiveNpsn(cachedStudents);
+    if (scopedCached.length > 0) return scopedCached;
   }
 
   if (typeof db !== "undefined" && db) {
@@ -3208,10 +2947,10 @@ async function getStudentsForDashboardSummary(students = []) {
         req.onsuccess = () => resolve(req.result || []);
         req.onerror = () => resolve([]);
       });
-      if (Array.isArray(rows) && rows.length > 0) {
-        const filteredRows = activeNpsn ? filterByActiveNpsn(rows) : rows;
-        if (typeof cachedStudents !== "undefined") cachedStudents = filteredRows;
-        return filteredRows;
+      const scopedRows = filterByActiveNpsn(rows);
+      if (scopedRows.length > 0) {
+        if (typeof cachedStudents !== "undefined") cachedStudents = scopedRows;
+        return scopedRows;
       }
     } catch (_) {}
   }
@@ -3230,20 +2969,22 @@ async function fetchStudentsGenderFromSupabase(students = []) {
     return students;
   }
 
-  const npsn = getActiveNpsn();
-  if (!npsn) return students;
+  const scope = getActiveSchoolScope();
+  if (!scope.npsn && !scope.schoolId) return students;
 
   try {
-    const { data, error } = await supabaseClient
+    let query = supabaseClient
       .from("siswa")
-      .select("id, id_siswa, nisn, jk, npsn")
-      .eq("npsn", npsn);
+      .select("id, id_siswa, nisn, jk, npsn, sekolah_id");
 
+    query = scope.npsn
+      ? query.eq("npsn", scope.npsn)
+      : query.eq("sekolah_id", scope.schoolId);
+
+    const { data, error } = await query;
     if (error || !Array.isArray(data) || data.length === 0) return students;
 
-    const scopedData = data.filter(
-      (row) => !row.npsn || String(row.npsn).trim() === npsn
-    );
+    const scopedData = data.filter((row) => isRowInActiveSchoolScope(row, scope));
     if (scopedData.length === 0) return students;
 
     const jkById = new Map();
@@ -3321,14 +3062,24 @@ function buildClassGenderSummary(students = []) {
 }
 
 let __dashboardSummaryRenderSeq = 0;
+let __dashboardSummaryScopeKey = "";
 
 async function renderDashboardClassSummary(students = [], containerId = "dashboard-class-summary") {
   const container = document.getElementById(containerId);
   if (!container) return;
 
+  const scope = getActiveSchoolScope();
+  const scopeKey = `${scope.npsn}|${scope.schoolId}`;
+  if (__dashboardSummaryScopeKey !== scopeKey) {
+    __dashboardSummaryScopeKey = scopeKey;
+    container.innerHTML = `<p class="text-xs text-gray-500 text-center py-4">Memuat ringkasan kelas...</p>`;
+  }
+
   const seq = ++__dashboardSummaryRenderSeq;
   const baseStudents = await getStudentsForDashboardSummary(students);
-  if (seq !== __dashboardSummaryRenderSeq) return;
+  if (seq !== __dashboardSummaryRenderSeq || `${getActiveSchoolScope().npsn}|${getActiveSchoolScope().schoolId}` !== scopeKey) {
+    return;
+  }
 
   if (baseStudents.length === 0) {
     container.innerHTML = `<p class="text-xs text-gray-500 text-center py-4">Belum ada data siswa.</p>`;
@@ -3336,7 +3087,9 @@ async function renderDashboardClassSummary(students = [], containerId = "dashboa
   }
 
   const enrichedStudents = await fetchStudentsGenderFromSupabase(baseStudents);
-  if (seq !== __dashboardSummaryRenderSeq) return;
+  if (seq !== __dashboardSummaryRenderSeq || `${getActiveSchoolScope().npsn}|${getActiveSchoolScope().schoolId}` !== scopeKey) {
+    return;
+  }
 
   const { rows, totals } = buildClassGenderSummary(enrichedStudents);
 
@@ -3366,7 +3119,7 @@ async function renderDashboardClassSummary(students = [], containerId = "dashboa
           <span class="px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-400/30">P: ${totals.p}</span>
         </div>
       </div>
-<div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2">
+      <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-2">
         ${classCardsHtml}
       </div>
     </div>
@@ -3382,13 +3135,7 @@ if (typeof renderDashboardView === "function" && !window.__eduhadirSummaryWrappe
       typeof cachedStudents !== "undefined" && Array.isArray(cachedStudents)
         ? cachedStudents
         : [];
-    const activeNpsn =
-      typeof getActiveNpsn === "function" ? getActiveNpsn() : "";
-
-    // Cegah wrapper menimpa hasil asli bila cachedStudents kosong saat ganti sekolah
-    const scopedSrc = activeNpsn
-      ? src.filter((s) => !s || !s.npsn || String(s.npsn).trim() === activeNpsn)
-      : src;
+    const scopedSrc = filterByActiveNpsn(src);
 
     if (typeof renderDashboardClassSummary === "function") {
       Promise.resolve(renderDashboardClassSummary(scopedSrc, "dashboard-class-summary")).catch(() => {});
