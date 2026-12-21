@@ -3378,8 +3378,21 @@ if (typeof renderDashboardView === "function" && !window.__eduhadirSummaryWrappe
   const __origRenderDashboardView = renderDashboardView;
   renderDashboardView = function (...args) {
     const res = __origRenderDashboardView.apply(this, args);
-    const src = typeof cachedStudents !== "undefined" ? cachedStudents : [];
-    renderDashboardClassSummary(src, "dashboard-class-summary");
+    const src =
+      typeof cachedStudents !== "undefined" && Array.isArray(cachedStudents)
+        ? cachedStudents
+        : [];
+    const activeNpsn =
+      typeof getActiveNpsn === "function" ? getActiveNpsn() : "";
+
+    // Cegah wrapper menimpa hasil asli bila cachedStudents kosong saat ganti sekolah
+    const scopedSrc = activeNpsn
+      ? src.filter((s) => !s || !s.npsn || String(s.npsn).trim() === activeNpsn)
+      : src;
+
+    if (typeof renderDashboardClassSummary === "function") {
+      Promise.resolve(renderDashboardClassSummary(scopedSrc, "dashboard-class-summary")).catch(() => {});
+    }
     return res;
   };
 }
